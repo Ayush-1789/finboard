@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { Modal } from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';
-import { Input } from '@/components/ui/Input';
+import { Input, Select } from '@/components/ui/Input';
 import type { FinanceCardConfig, TableConfig, WidgetConfig } from '@/types/widget';
 
 interface Field {
@@ -257,7 +257,7 @@ export function ConfigModal({ isOpen, onClose, widgetType, config, onSave }: Con
             <h3 className="font-medium text-slate-900 dark:text-white mb-3">
               Card Layout
             </h3>
-            <select
+            <Select
               value={((localConfig.config as FinanceCardConfig | undefined)?.layout ?? 'grid')}
               onChange={(e) =>
                 setLocalConfig({
@@ -265,12 +265,12 @@ export function ConfigModal({ isOpen, onClose, widgetType, config, onSave }: Con
                   config: { ...(localConfig.config as FinanceCardConfig), layout: e.target.value as any },
                 })
               }
-              className="w-full rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-4 py-2 text-slate-900 dark:text-white"
-            >
-              <option value="grid">Grid Layout</option>
-              <option value="list">List Layout</option>
-              <option value="single">Single Card</option>
-            </select>
+              options={[
+                { value: 'grid', label: 'Grid Layout' },
+                { value: 'list', label: 'List Layout' },
+                { value: 'single', label: 'Single Card' },
+              ]}
+            />
           </div>
         )}
 

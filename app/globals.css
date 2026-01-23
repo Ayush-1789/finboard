@@ -35,6 +35,14 @@ body {
       linear-gradient(180deg, #0b1220 0%, #0a0f1c 100%);
     color: #e2e8f0;
   }
+
+  button {
+    transition: transform 120ms ease-out, box-shadow 120ms ease-out;
+  }
+
+  button:active {
+    transform: scale(0.98);
+  }
 }
 
 ::selection {

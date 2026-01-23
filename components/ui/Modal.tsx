@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { cn } from '@/lib/utils/helpers';
 
 interface ModalProps {
@@ -10,6 +10,8 @@ interface ModalProps {
 }
 
 export const Modal = ({ isOpen, onClose, title, children, size = 'md' }: ModalProps) => {
+  const [animateIn, setAnimateIn] = useState(false);
+
   useEffect(() => {
     const handleEscape = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
@@ -18,11 +20,14 @@ export const Modal = ({ isOpen, onClose, title, children, size = 'md' }: ModalPr
     if (isOpen) {
       document.addEventListener('keydown', handleEscape);
       document.body.style.overflow = 'hidden';
+      const raf = requestAnimationFrame(() => setAnimateIn(true));
+      return () => cancelAnimationFrame(raf);
     }
 
     return () => {
       document.removeEventListener('keydown', handleEscape);
       document.body.style.overflow = 'unset';
+      setAnimateIn(false);
     };
   }, [isOpen, onClose]);
 
@@ -38,7 +43,10 @@ export const Modal = ({ isOpen, onClose, title, children, size = 'md' }: ModalPr
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center">
       <div
-        className="absolute inset-0 bg-black bg-opacity-50 backdrop-blur-sm"
+        className={cn(
+          'absolute inset-0 bg-black bg-opacity-50 backdrop-blur-sm transition-opacity duration-200 ease-out',
+          animateIn ? 'opacity-100' : 'opacity-0'
+        )}
         onClick={onClose}
       />
       
@@ -46,6 +54,8 @@ export const Modal = ({ isOpen, onClose, title, children, size = 'md' }: ModalPr
         className={cn(
           'relative bg-white dark:bg-gray-800 rounded-lg shadow-xl w-full mx-4',
           'max-h-[90vh] overflow-hidden flex flex-col',
+          'transform transition-all duration-200 ease-out',
+          animateIn ? 'opacity-100 translate-y-0 scale-100' : 'opacity-0 translate-y-2 scale-95',
           sizeClasses[size]
         )}
       >
