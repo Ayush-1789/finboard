@@ -4,6 +4,7 @@ import type { StockData, ChartDataPoint } from '@/types/api';
 // Calls our server-side proxy route, which injects the x-api-key securely.
 const BASE_URL = '/api/indianapi';
 
+
 const toNumber = (value: unknown): number => {
   if (value === null || value === undefined) return 0;
   if (typeof value === 'number') return value;
@@ -18,8 +19,68 @@ const inferNameFromTicker = (ticker: string) => {
 
 const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n));
 
+const normalizeSymbol = (value: unknown): string => {
+  if (value === null || value === undefined) return '';
+  const raw = String(value).trim();
+  if (!raw) return '';
+  return raw.toUpperCase();
+};
+
+const isInternalIndianApiTickerId = (symbol: string) => {
+  // Seen values like: S0003091
+  return /^S\d{4,}$/i.test(symbol);
+};
+
+const deriveReadableSymbolFromCompanyName = (companyName: unknown) => {
+  const raw = String(companyName || '').trim();
+  if (!raw) return '';
+  // If the name contains a ticker in parentheses, prefer that.
+  const inParens = raw.match(/\(([A-Za-z0-9.&-]{1,25})\)/);
+  if (inParens?.[1]) return normalizeSymbol(inParens[1]);
+
+  // Otherwise take the first word as a best-effort readable fallback.
+  const firstWord = raw.split(/\s+/)[0] || '';
+  return normalizeSymbol(firstWord.replace(/[^A-Za-z0-9.&-]/g, ''));
+};
+
+const pickBestSymbol = (obj: any) => {
+
+  const preferredCandidates = [
+    obj?.ticker,
+    obj?.symbol,
+    obj?.trading_symbol,
+    obj?.tradingSymbol,
+    obj?.tradingsymbol,
+    obj?.nse_ticker,
+    obj?.bse_ticker,
+    obj?.ric,
+    obj?.nse_symbol,
+    obj?.bse_symbol,
+  ]
+    .map(normalizeSymbol)
+    .filter(Boolean);
+
+  const preferred = preferredCandidates.find((s) => !isInternalIndianApiTickerId(s));
+  if (preferred) return preferred;
+
+  const fallback = normalizeSymbol(obj?.ticker_id ?? obj?.tickerId ?? '');
+  if (fallback && !isInternalIndianApiTickerId(fallback)) return fallback;
+
+  // Last resort: derive from company name (prevents showing internal ids)
+  return deriveReadableSymbolFromCompanyName(obj?.company_name ?? obj?.company ?? obj?.companyName);
+};
+
+const shouldResolveSymbol = (symbol: string) => {
+  if (!symbol) return true;
+  if (isInternalIndianApiTickerId(symbol)) return true;
+  // Very short tickers from trending feed are often abbreviations, not real symbols.
+  if (symbol.length <= 4) return true;
+  return false;
+};
+
 class IndianApiService {
   private client: ApiClient;
+  private symbolCache = new Map<string, string>();
 
   constructor() {
     // Auth is via x-api-key header in the server-side proxy route.
@@ -32,6 +93,22 @@ class IndianApiService {
 
   async getTrending() {
     return this.client.get<any>('', { path: '/trending' }, false);
+  }
+
+  private async searchIndustry(query: string) {
+    // Try with `query` param first, then `search` if needed.
+    const first = await this.client.get<any>('', { path: '/industry_search', query }, false);
+    const extract = (payload: any): any[] => {
+      if (!payload) return [];
+      if (Array.isArray(payload)) return payload;
+      return payload.data || payload.results || payload.stocks || payload.items || [];
+    };
+
+    const firstItems = extract(first);
+    if (firstItems.length > 0) return firstItems;
+
+    const second = await this.client.get<any>('', { path: '/industry_search', search: query }, false);
+    return extract(second);
   }
 
   async getHistoricalPrice(stock_name: string, period: '1m' | '6m' | '1yr' | '3yr' | '5yr' | '10yr' | 'max' = '1yr') {
@@ -49,9 +126,12 @@ class IndianApiService {
     // net change isn't always present in /stock response; approximate from %
     const change = price * (percentChange / 100);
 
+    const picked = pickBestSymbol(data);
+    const symbolBase = picked || normalizeSymbol(stockName);
+
     return {
-      symbol: `${data?.tickerId || stockName}.${exchange === 'BSE' ? 'BO' : 'NS'}`,
-      name: data?.companyName || inferNameFromTicker(stockName),
+      symbol: `${symbolBase}.${exchange === 'BSE' ? 'BO' : 'NS'}`,
+      name: data?.companyName || inferNameFromTicker(symbolBase || stockName),
       price,
       change,
       changePercent: percentChange,
@@ -65,14 +145,62 @@ class IndianApiService {
     const gainersRaw = data?.trending_stocks?.top_gainers || [];
     const losersRaw = data?.trending_stocks?.top_losers || [];
 
-    const mapItem = (item: any): StockData => {
+    const resolveSymbolForCompany = async (companyName: string, fallback: string) => {
+      const key = companyName.trim().toLowerCase();
+      if (!key) return fallback;
+      const cached = this.symbolCache.get(key);
+      if (cached) return cached;
+
+      let resolved = fallback;
+
+      try {
+        const details = await this.getStockByName(companyName);
+        const fromStock = pickBestSymbol(details);
+        if (fromStock) resolved = fromStock;
+      } catch {
+        // ignore
+      }
+
+      if (shouldResolveSymbol(resolved)) {
+        try {
+          const results = await this.searchIndustry(companyName);
+          const normalizedName = companyName.trim().toLowerCase();
+          const best = results.find((r: any) => {
+            const name = String(r?.company_name || r?.company || r?.companyName || '').trim().toLowerCase();
+            return name === normalizedName;
+          }) || results.find((r: any) => {
+            const name = String(r?.company_name || r?.company || r?.companyName || '').trim().toLowerCase();
+            return name.includes(normalizedName) || normalizedName.includes(name);
+          }) || results[0];
+
+          if (best) {
+            const fromIndustry = pickBestSymbol(best);
+            if (fromIndustry) resolved = fromIndustry;
+          }
+        } catch {
+          // ignore
+        }
+      }
+
+      if (resolved) this.symbolCache.set(key, resolved);
+      return resolved;
+    };
+
+    const mapItem = async (item: any): Promise<StockData> => {
       const price = toNumber(item.price);
       const changePercent = toNumber(item.percent_change);
       const change = item.net_change !== undefined ? toNumber(item.net_change) : price * (changePercent / 100);
 
+      let symbolCandidate = pickBestSymbol(item);
+      const nameCandidate = String(item.company_name || item.company || item.companyName || item.ticker || item.symbol || item.ticker_id || '');
+
+      if (shouldResolveSymbol(symbolCandidate) && nameCandidate) {
+        symbolCandidate = await resolveSymbolForCompany(nameCandidate, symbolCandidate);
+      }
+
       return {
-        symbol: String(item.ticker_id || item.ticker || item.ric || ''),
-        name: String(item.company_name || item.company || item.ticker_id || ''),
+        symbol: symbolCandidate || '',
+        name: nameCandidate,
         price,
         change,
         changePercent,
@@ -85,8 +213,8 @@ class IndianApiService {
     };
 
     return {
-      gainers: gainersRaw.map(mapItem),
-      losers: losersRaw.map(mapItem),
+      gainers: await Promise.all(gainersRaw.map(mapItem)),
+      losers: await Promise.all(losersRaw.map(mapItem)),
     };
   }
 

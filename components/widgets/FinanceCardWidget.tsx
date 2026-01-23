@@ -31,6 +31,7 @@ export const FinanceCardWidget = ({ title, config, onRemove, onEdit, widgetConfi
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [rateLimited, setRateLimited] = useState(false);
+  const [lastUpdated, setLastUpdated] = useState<number | null>(null);
 
   useEffect(() => {
     loadData();
@@ -39,7 +40,7 @@ export const FinanceCardWidget = ({ title, config, onRemove, onEdit, widgetConfi
       const interval = setInterval(loadData, refreshInterval);
       return () => clearInterval(interval);
     }
-  }, [config.cardType, refreshInterval, source]);
+  }, [config.cardType, refreshInterval, source, market]);
 
   const loadData = async () => {
     try {
@@ -67,6 +68,7 @@ export const FinanceCardWidget = ({ title, config, onRemove, onEdit, widgetConfi
       }
       
       setData(stocks);
+      setLastUpdated(Date.now());
     } catch (err) {
       const rateLimited = isRateLimitError(err);
       setRateLimited(rateLimited);
@@ -89,6 +91,7 @@ export const FinanceCardWidget = ({ title, config, onRemove, onEdit, widgetConfi
             fallback = await dataService.getStockList(5, 'mock', market);
         }
         setData(fallback);
+        setLastUpdated(Date.now());
       } else {
         setError(err instanceof Error ? err.message : 'Failed to load data');
       }
@@ -96,6 +99,10 @@ export const FinanceCardWidget = ({ title, config, onRemove, onEdit, widgetConfi
       setLoading(false);
     }
   };
+
+  const lastUpdatedText = lastUpdated
+    ? new Date(lastUpdated).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+    : '—';
 
   if (loading) return <LoadingCard />;
   if (error && !rateLimited) return <ErrorDisplay message={error} onRetry={loadData} />;
@@ -179,7 +186,13 @@ export const FinanceCardWidget = ({ title, config, onRemove, onEdit, widgetConfi
   return (
     <Card>
       <CardHeader className="flex flex-row items-center justify-between">
-        <CardTitle>{title}</CardTitle>
+        <div className="min-w-0">
+          <CardTitle>{title}</CardTitle>
+          <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-500 dark:text-gray-400">
+            <span>Last updated: {lastUpdatedText}</span>
+            {refreshInterval === 0 && <span>Auto-refresh off</span>}
+          </div>
+        </div>
         <div className="flex gap-2">
           {dragHandle}
           {onEdit && (

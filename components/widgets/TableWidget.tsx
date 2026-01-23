@@ -8,7 +8,7 @@ import { useDataSourceStore } from '@/lib/store/dataSourceStore';
 import { isRateLimitError } from '@/lib/utils/apiErrors';
 import { Notice } from '../ui/Notice';
 import { Card, CardHeader, CardTitle, CardContent } from '../ui/Card';
-import { Input } from '../ui/Input';
+import { Input, Select } from '../ui/Input';
 import { LoadingCard } from '../ui/Loading';
 import { ErrorDisplay } from '../ui/ErrorDisplay';
 import { formatCurrency, formatPercentage, formatLargeNumber } from '@/lib/utils/formatters';
@@ -35,7 +35,11 @@ export const TableWidget = ({ title, config, onRemove, onEdit, widgetConfig, dra
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [rateLimited, setRateLimited] = useState(false);
+  const [lastUpdated, setLastUpdated] = useState<number | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
+  const [filterField, setFilterField] = useState<string>(config.fields?.[0] ?? 'symbol');
+  const [filterValue, setFilterValue] = useState('');
+  const [filterOperator, setFilterOperator] = useState<'eq' | 'lt' | 'gt'>('eq');
   const [currentPage, setCurrentPage] = useState(1);
   const [sortField, setSortField] = useState<keyof StockData>('symbol');
   const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc');
@@ -55,12 +59,14 @@ export const TableWidget = ({ title, config, onRemove, onEdit, widgetConfig, dra
       setRateLimited(false);
       const stocks = await dataService.getStockList(50, source, market);
       setData(stocks);
+      setLastUpdated(Date.now());
     } catch (err) {
       const rateLimited = isRateLimitError(err);
       setRateLimited(rateLimited);
       if (rateLimited) {
         const fallback = await dataService.getStockList(50, 'mock', market);
         setData(fallback);
+        setLastUpdated(Date.now());
       } else {
         setError(err instanceof Error ? err.message : 'Failed to load data');
       }
@@ -69,12 +75,53 @@ export const TableWidget = ({ title, config, onRemove, onEdit, widgetConfig, dra
     }
   };
 
+  const lastUpdatedText = lastUpdated
+    ? new Date(lastUpdated).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+    : '—';
+
+  useEffect(() => {
+    if (!config.filterEnabled) return;
+    if (!Array.isArray(config.fields) || config.fields.length === 0) return;
+    if (!config.fields.includes(filterField)) {
+      setFilterField(config.fields[0]);
+    }
+  }, [config.filterEnabled, config.fields, filterField]);
+
   const filteredData = useMemo(() => {
-    return data.filter((stock) =>
-      stock.symbol.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      stock.name.toLowerCase().includes(searchTerm.toLowerCase())
-    );
-  }, [data, searchTerm]);
+    let result = data;
+
+    const search = searchTerm.trim().toLowerCase();
+    if (search) {
+      result = result.filter((stock) =>
+        stock.symbol.toLowerCase().includes(search) ||
+        stock.name.toLowerCase().includes(search)
+      );
+    }
+
+    if (config.filterEnabled) {
+      const needle = filterValue.trim();
+      if (needle && filterField) {
+        result = result.filter((stock) => {
+          const value = (stock as any)[filterField];
+          if (value === undefined || value === null) return false;
+          // Numeric comparison for numeric fields
+          if (["price","change","changePercent","volume","open","close","high","low"].includes(filterField)) {
+            const numValue = Number(value);
+            const numNeedle = Number(needle);
+            if (isNaN(numValue) || isNaN(numNeedle)) return false;
+            if (filterOperator === 'eq') return numValue === numNeedle;
+            if (filterOperator === 'lt') return numValue < numNeedle;
+            if (filterOperator === 'gt') return numValue > numNeedle;
+            return false;
+          }
+          // String comparison for non-numeric fields
+          return String(value).toLowerCase().includes(needle.toLowerCase());
+        });
+      }
+    }
+
+    return result;
+  }, [data, searchTerm, config.filterEnabled, filterField, filterValue]);
 
   const sortedData = useMemo(() => {
     return [...filteredData].sort((a, b) => {
@@ -127,7 +174,13 @@ export const TableWidget = ({ title, config, onRemove, onEdit, widgetConfig, dra
   return (
     <Card>
       <CardHeader className="flex flex-row items-center justify-between">
-        <CardTitle>{title}</CardTitle>
+        <div className="min-w-0">
+          <CardTitle>{title}</CardTitle>
+          <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-500 dark:text-gray-400">
+            <span>Last updated: {lastUpdatedText}</span>
+            {refreshInterval === 0 && <span>Auto-refresh off</span>}
+          </div>
+        </div>
         <div className="flex gap-2 items-center">
           {dragHandle}
           {onEdit && (
@@ -168,9 +221,61 @@ export const TableWidget = ({ title, config, onRemove, onEdit, widgetConfig, dra
           <div className="mb-4">
             <Input
               type="text"
-              placeholder="Search by symbol or name..."
+              placeholder="Search by RIC or name..."
               onChange={(e) => debouncedSearch(e.target.value)}
             />
+          </div>
+        )}
+
+        {config.filterEnabled && (
+          <div className="mb-4 grid grid-cols-1 sm:grid-cols-4 gap-2">
+            <Select
+              value={filterField}
+              onChange={(e) => {
+                setFilterField(e.target.value);
+                setCurrentPage(1);
+              }}
+              options={config.fields.map((field) => ({
+                value: field,
+                label:
+                  field === 'symbol' ? 'RIC' :
+                  field === 'name' ? 'Name' :
+                  field === 'price' ? 'Price' :
+                  field === 'change' ? 'Change' :
+                  field === 'changePercent' ? 'Change %' :
+                  field === 'volume' ? 'Volume' :
+                  field,
+              }))}
+            />
+            <Select
+              value={filterOperator}
+              onChange={e => setFilterOperator(e.target.value as 'eq' | 'lt' | 'gt')}
+              options={[
+                { value: 'eq', label: '=' },
+                { value: 'lt', label: '<' },
+                { value: 'gt', label: '>' },
+              ]}
+            />
+            <Input
+              type="text"
+              placeholder="Filter value..."
+              value={filterValue}
+              onChange={(e) => {
+                setFilterValue(e.target.value);
+                setCurrentPage(1);
+              }}
+            />
+            <button
+              type="button"
+              className="px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 text-sm text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50"
+              onClick={() => {
+                setFilterValue('');
+                setCurrentPage(1);
+              }}
+              disabled={!filterValue}
+            >
+              Clear filter
+            </button>
           </div>
         )}
 
@@ -186,7 +291,7 @@ export const TableWidget = ({ title, config, onRemove, onEdit, widgetConfig, dra
                     onClick={() => handleSort('symbol')}
                   >
                     <div className="flex items-center space-x-1">
-                      <span>Symbol</span>
+                      <span>RIC</span>
                       {sortField === 'symbol' && (
                         <span>{sortDirection === 'asc' ? '↑' : '↓'}</span>
                       )}

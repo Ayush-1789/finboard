@@ -131,7 +131,7 @@ export const AddWidgetModal = ({ isOpen, onClose }: AddWidgetModalProps) => {
             value={widgetType}
             onChange={(e) => setWidgetType(e.target.value as WidgetType)}
             options={[
-              { value: 'table', label: 'Table - Stock List with Filters' },
+              { value: 'table', label: 'Table - Trending Gainers & Losers' },
               { value: 'finance-card', label: 'Finance Card - Watchlist/Gainers' },
               { value: 'chart', label: 'Chart - Price Visualization' },
             ]}

@@ -23,7 +23,7 @@ import { Notice } from '../ui/Notice';
 import { Card, CardHeader, CardTitle, CardContent } from '../ui/Card';
 import { LoadingCard } from '../ui/Loading';
 import { ErrorDisplay } from '../ui/ErrorDisplay';
-import { formatCurrency, formatDate } from '@/lib/utils/formatters';
+import { formatCurrency, formatLargeNumber } from '@/lib/utils/formatters';
 
 ChartJS.register(
   CategoryScale,
@@ -51,10 +51,17 @@ export const ChartWidget = ({ title, config, onRemove, onEdit, widgetConfig, dra
   const source = useDataSourceStore((state) => state.source);
   const market = widgetConfig?.market === 'in' ? 'in' : 'us';
   const currency = market === 'in' ? 'INR' : 'USD';
+  const selectedFields = (() => {
+    const allowed = new Set(['open', 'high', 'low', 'close', 'volume']);
+    const raw = Array.isArray(widgetConfig?.visibleFields) ? widgetConfig.visibleFields : [];
+    const cleaned = raw.filter((f: any) => typeof f === 'string' && allowed.has(f));
+    return cleaned.length ? cleaned : ['open', 'high', 'low', 'close', 'volume'];
+  })();
   const [data, setData] = useState<ChartDataPoint[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [rateLimited, setRateLimited] = useState(false);
+  const [lastUpdated, setLastUpdated] = useState<number | null>(null);
 
   useEffect(() => {
     loadData();
@@ -63,7 +70,7 @@ export const ChartWidget = ({ title, config, onRemove, onEdit, widgetConfig, dra
       const interval = setInterval(loadData, refreshInterval);
       return () => clearInterval(interval);
     }
-  }, [config.symbol, config.interval, refreshInterval, source]);
+  }, [config.symbol, config.interval, refreshInterval, source, market]);
 
   const loadData = async () => {
     try {
@@ -75,6 +82,7 @@ export const ChartWidget = ({ title, config, onRemove, onEdit, widgetConfig, dra
       const chartData = await dataService.getChartData(config.symbol, points, source, market);
       
       setData(chartData);
+      setLastUpdated(Date.now());
     } catch (err) {
       const rateLimited = isRateLimitError(err);
       setRateLimited(rateLimited);
@@ -82,6 +90,7 @@ export const ChartWidget = ({ title, config, onRemove, onEdit, widgetConfig, dra
         const points = config.interval === 'daily' ? 30 : config.interval === 'weekly' ? 52 : 12;
         const fallback = await dataService.getChartData(config.symbol, points, 'mock', market);
         setData(fallback);
+        setLastUpdated(Date.now());
       } else {
         setError(err instanceof Error ? err.message : 'Failed to load chart data');
       }
@@ -94,6 +103,10 @@ export const ChartWidget = ({ title, config, onRemove, onEdit, widgetConfig, dra
   if (error && !rateLimited) return <ErrorDisplay message={error} onRetry={loadData} />;
 
   const isDark = typeof window !== 'undefined' && document.documentElement.classList.contains('dark');
+
+  const lineField = selectedFields.includes('close')
+    ? 'close'
+    : (selectedFields.find((f: string) => f !== 'volume') as 'open' | 'high' | 'low' | 'close' | undefined) ?? 'close';
 
   const chartData = {
     labels: data.map((d) => {
@@ -110,7 +123,7 @@ export const ChartWidget = ({ title, config, onRemove, onEdit, widgetConfig, dra
       ? [
           {
             label: config.symbol,
-            data: data.map((d) => d.close),
+            data: data.map((d) => (d as any)[lineField] as number),
             borderColor: 'rgb(59, 130, 246)',
             backgroundColor: 'rgba(59, 130, 246, 0.1)',
             fill: true,
@@ -121,6 +134,16 @@ export const ChartWidget = ({ title, config, onRemove, onEdit, widgetConfig, dra
           },
         ]
       : [
+          ...(selectedFields.includes('open')
+            ? [
+                {
+                  label: 'Open',
+                  data: data.map((d) => d.open),
+                  borderColor: 'rgb(148, 163, 184)',
+                  backgroundColor: 'rgba(148, 163, 184, 0.35)',
+                },
+              ]
+            : []),
           {
             label: 'High',
             data: data.map((d) => d.high),
@@ -139,7 +162,14 @@ export const ChartWidget = ({ title, config, onRemove, onEdit, widgetConfig, dra
             borderColor: 'rgb(59, 130, 246)',
             backgroundColor: 'rgba(59, 130, 246, 0.5)',
           },
-        ],
+        ].filter((ds: any) => {
+          const label = String(ds?.label || '').toLowerCase();
+          if (label === 'open') return selectedFields.includes('open');
+          if (label === 'high') return selectedFields.includes('high');
+          if (label === 'low') return selectedFields.includes('low');
+          if (label === 'close') return selectedFields.includes('close');
+          return true;
+        }),
   };
 
   const options = {
@@ -215,20 +245,32 @@ export const ChartWidget = ({ title, config, onRemove, onEdit, widgetConfig, dra
         ? data[data.length - 2]
         : undefined;
 
-  const priceChange = latestData && referenceData ? latestData.close - referenceData.close : 0;
-  const priceChangePercent = latestData && referenceData && referenceData.close !== 0
-    ? (priceChange / referenceData.close) * 100
+  const priceField = (selectedFields.includes('close') ? 'close' : lineField) as 'open' | 'high' | 'low' | 'close';
+  const latestValue = latestData ? (latestData as any)[priceField] as number : 0;
+  const referenceValue = referenceData ? (referenceData as any)[priceField] as number : 0;
+
+  const priceChange = latestData && referenceData ? latestValue - referenceValue : 0;
+  const priceChangePercent = latestData && referenceData && referenceValue !== 0
+    ? (priceChange / referenceValue) * 100
     : 0;
+
+  const lastUpdatedText = lastUpdated
+    ? new Date(lastUpdated).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+    : '—';
 
   return (
     <Card>
       <CardHeader className="flex flex-row items-center justify-between">
-        <div>
+        <div className="min-w-0">
           <CardTitle>{title}</CardTitle>
+          <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-500 dark:text-gray-400">
+            <span>Last updated: {lastUpdatedText}</span>
+            {refreshInterval === 0 && <span>Auto-refresh off</span>}
+          </div>
           {latestData && (
             <div className="flex items-center space-x-4 mt-2">
               <span className="text-2xl font-bold text-gray-900 dark:text-white">
-                {formatCurrency(latestData.close, currency)}
+                {formatCurrency(latestValue, currency)}
               </span>
               <span
                 className={`text-sm font-semibold ${
@@ -281,30 +323,48 @@ export const ChartWidget = ({ title, config, onRemove, onEdit, widgetConfig, dra
         </div>
         
         {latestData && (
-          <div className="grid grid-cols-4 gap-4 mt-4 pt-4 border-t border-gray-200 dark:border-gray-700">
-            <div>
-              <div className="text-sm text-gray-500 dark:text-gray-400">Open</div>
-              <div className="font-semibold text-gray-900 dark:text-white">
-                {formatCurrency(latestData.open, currency)}
-              </div>
-            </div>
-            <div>
-              <div className="text-sm text-gray-500 dark:text-gray-400">High</div>
-              <div className="font-semibold text-green-600 dark:text-green-400">
-                {formatCurrency(latestData.high, currency)}
-              </div>
-            </div>
-            <div>
-              <div className="text-sm text-gray-500 dark:text-gray-400">Low</div>
-              <div className="font-semibold text-red-600 dark:text-red-400">
-                {formatCurrency(latestData.low, currency)}
-              </div>
-            </div>
-            <div>
-              <div className="text-sm text-gray-500 dark:text-gray-400">Close</div>
-              <div className="font-semibold text-gray-900 dark:text-white">
-                {formatCurrency(latestData.close, currency)}
-              </div>
+          <div className="mt-4 pt-4 border-t border-gray-200 dark:border-gray-700">
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-4">
+              {selectedFields.includes('open') && (
+                <div>
+                  <div className="text-sm text-gray-500 dark:text-gray-400">Open</div>
+                  <div className="font-semibold text-gray-900 dark:text-white">
+                    {formatCurrency(latestData.open, currency)}
+                  </div>
+                </div>
+              )}
+              {selectedFields.includes('high') && (
+                <div>
+                  <div className="text-sm text-gray-500 dark:text-gray-400">High</div>
+                  <div className="font-semibold text-green-600 dark:text-green-400">
+                    {formatCurrency(latestData.high, currency)}
+                  </div>
+                </div>
+              )}
+              {selectedFields.includes('low') && (
+                <div>
+                  <div className="text-sm text-gray-500 dark:text-gray-400">Low</div>
+                  <div className="font-semibold text-red-600 dark:text-red-400">
+                    {formatCurrency(latestData.low, currency)}
+                  </div>
+                </div>
+              )}
+              {selectedFields.includes('close') && (
+                <div>
+                  <div className="text-sm text-gray-500 dark:text-gray-400">Close</div>
+                  <div className="font-semibold text-gray-900 dark:text-white">
+                    {formatCurrency(latestData.close, currency)}
+                  </div>
+                </div>
+              )}
+              {selectedFields.includes('volume') && (
+                <div>
+                  <div className="text-sm text-gray-500 dark:text-gray-400">Volume</div>
+                  <div className="font-semibold text-gray-900 dark:text-white">
+                    {latestData.volume !== undefined ? formatLargeNumber(latestData.volume) : '-'}
+                  </div>
+                </div>
+              )}
             </div>
           </div>
         )}

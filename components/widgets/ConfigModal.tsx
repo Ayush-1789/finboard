@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { Modal } from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';
+import { Input } from '@/components/ui/Input';
 import type { FinanceCardConfig, TableConfig, WidgetConfig } from '@/types/widget';
 
 interface Field {
@@ -103,7 +104,7 @@ export function ConfigModal({ isOpen, onClose, widgetType, config, onSave }: Con
   const visibleFields = getActiveFields();
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title="Configure Widget Fields" size="lg">
+    <Modal isOpen={isOpen} onClose={onClose} title="Configure Widget" size="lg">
       <div className="space-y-6">
         {/* Description */}
         <p className="text-sm text-slate-600 dark:text-slate-400">
@@ -272,6 +273,30 @@ export function ConfigModal({ isOpen, onClose, widgetType, config, onSave }: Con
             </select>
           </div>
         )}
+
+        {/* Common widget options */}
+        <div className="pt-4 border-t border-slate-200 dark:border-slate-700">
+          <h3 className="font-medium text-slate-900 dark:text-white mb-2">
+            Refresh Interval
+          </h3>
+          <p className="text-xs text-slate-600 dark:text-slate-400 mb-3">
+            Set how often this widget refreshes its data. Use 0 to turn off auto-refresh.
+          </p>
+          <Input
+            type="number"
+            min={0}
+            max={86400}
+            value={Math.round(((localConfig.refreshInterval ?? 60000) / 1000) * 1000) / 1000}
+            onChange={(e) => {
+              const raw = Number(e.target.value);
+              const seconds = Number.isFinite(raw) ? Math.max(0, Math.min(86400, raw)) : 0;
+              setLocalConfig({ ...localConfig, refreshInterval: Math.round(seconds * 1000) });
+            }}
+          />
+          <p className="mt-2 text-xs text-slate-600 dark:text-slate-400">
+            Seconds (0..86400). Example: 60 = 1 minute.
+          </p>
+        </div>
 
         {/* Actions */}
         <div className="flex gap-3 pt-4 border-t border-slate-200 dark:border-slate-700">
