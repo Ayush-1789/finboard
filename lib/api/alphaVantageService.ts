@@ -1,0 +1,218 @@
+import ApiClient from './apiClient';
+import type { StockData, ChartDataPoint } from '@/types/api';
+
+const API_KEY = process.env.NEXT_PUBLIC_ALPHA_VANTAGE_API_KEY || 'demo';
+const BASE_URL = 'https://www.alphavantage.co/query';
+
+class AlphaVantageService {
+  private client: ApiClient;
+  private requestQueue: Array<() => Promise<any>> = [];
+  private isProcessing = false;
+  private lastRequestTime = 0;
+  private readonly MIN_REQUEST_INTERVAL = 1100; // 1.1 seconds to be safe
+
+  constructor() {
+    this.client = new ApiClient(BASE_URL, API_KEY);
+  }
+
+  private async queueRequest<T>(requestFn: () => Promise<T>): Promise<T> {
+    return new Promise((resolve, reject) => {
+      this.requestQueue.push(async () => {
+        try {
+          const result = await requestFn();
+          resolve(result);
+        } catch (error) {
+          reject(error);
+        }
+      });
+      this.processQueue();
+    });
+  }
+
+  private async processQueue() {
+    if (this.isProcessing || this.requestQueue.length === 0) {
+      return;
+    }
+
+    this.isProcessing = true;
+
+    while (this.requestQueue.length > 0) {
+      const now = Date.now();
+      const timeSinceLastRequest = now - this.lastRequestTime;
+      
+      if (timeSinceLastRequest < this.MIN_REQUEST_INTERVAL) {
+        await new Promise(resolve => 
+          setTimeout(resolve, this.MIN_REQUEST_INTERVAL - timeSinceLastRequest)
+        );
+      }
+
+      const request = this.requestQueue.shift();
+      if (request) {
+        this.lastRequestTime = Date.now();
+        await request();
+      }
+    }
+
+    this.isProcessing = false;
+  }
+
+  private assertApiResponse(data: any) {
+    if (!data) {
+      throw new Error('Empty API response');
+    }
+
+    if (data['Error Message']) {
+      throw new Error(data['Error Message']);
+    }
+
+    if (data['Note'] || data['Information']) {
+      const message = data['Note'] || data['Information'];
+      // Alpha Vantage returns Information field for rate limits
+      if (message.includes('per second') || message.includes('sparingly')) {
+        throw new Error('API_RATE_LIMIT_PER_SECOND');
+      }
+      throw new Error('API_RATE_LIMIT_DAILY');
+    }
+  }
+
+  async getQuote(symbol: string): Promise<StockData> {
+    return this.queueRequest(async () => {
+      const data = await this.client.get<any>('', {
+        function: 'GLOBAL_QUOTE',
+        symbol,
+      });
+
+      this.assertApiResponse(data);
+
+      const quote = data['Global Quote'];
+      
+      if (!quote || Object.keys(quote).length === 0) {
+        throw new Error('No data available for this symbol');
+      }
+
+      return {
+        symbol: quote['01. symbol'],
+        name: symbol,
+        price: parseFloat(quote['05. price']),
+        change: parseFloat(quote['09. change']),
+        changePercent: parseFloat(quote['10. change percent'].replace('%', '')),
+        volume: parseInt(quote['06. volume']),
+        high: parseFloat(quote['03. high']),
+        low: parseFloat(quote['04. low']),
+        open: parseFloat(quote['02. open']),
+        close: parseFloat(quote['08. previous close']),
+      };
+    });
+  }
+
+  async getTopGainersLosers(): Promise<{
+    gainers: StockData[];
+    losers: StockData[];
+  }> {
+    return this.queueRequest(async () => {
+      const data = await this.client.get<any>('', {
+        function: 'TOP_GAINERS_LOSERS',
+      });
+
+      this.assertApiResponse(data);
+
+      const gainers = (data.top_gainers || []).slice(0, 10).map((item: any) => ({
+        symbol: item.ticker,
+        name: item.ticker,
+        price: parseFloat(item.price),
+        change: parseFloat(item.change_amount),
+        changePercent: parseFloat(item.change_percentage.replace('%', '')),
+        volume: parseInt(item.volume),
+      }));
+
+      const losers = (data.top_losers || []).slice(0, 10).map((item: any) => ({
+        symbol: item.ticker,
+        name: item.ticker,
+        price: parseFloat(item.price),
+        change: parseFloat(item.change_amount),
+        changePercent: parseFloat(item.change_percentage.replace('%', '')),
+        volume: parseInt(item.volume),
+      }));
+
+      return { gainers, losers };
+    });
+  }
+
+  async getIntradayData(
+    symbol: string,
+    interval: '1min' | '5min' | '15min' | '30min' | '60min' = '5min'
+  ): Promise<ChartDataPoint[]> {
+    return this.queueRequest(async () => {
+      const data = await this.client.get<any>('', {
+        function: 'TIME_SERIES_INTRADAY',
+        symbol,
+        interval,
+        outputsize: 'compact',
+      });
+
+      this.assertApiResponse(data);
+
+      const timeSeries = data[`Time Series (${interval})`];
+      
+      if (!timeSeries) {
+        throw new Error('No intraday data available');
+      }
+
+      return Object.entries(timeSeries).map(([timestamp, values]: [string, any]) => ({
+        timestamp,
+        open: parseFloat(values['1. open']),
+        high: parseFloat(values['2. high']),
+        low: parseFloat(values['3. low']),
+        close: parseFloat(values['4. close']),
+        volume: parseInt(values['5. volume']),
+      })).reverse();
+    });
+  }
+
+  async getDailyData(symbol: string): Promise<ChartDataPoint[]> {
+    return this.queueRequest(async () => {
+      const data = await this.client.get<any>('', {
+        function: 'TIME_SERIES_DAILY',
+        symbol,
+        outputsize: 'compact',
+      });
+
+      this.assertApiResponse(data);
+
+      const timeSeries = data['Time Series (Daily)'];
+      
+      if (!timeSeries) {
+        throw new Error('No daily data available');
+      }
+
+      return Object.entries(timeSeries).map(([timestamp, values]: [string, any]) => ({
+        timestamp,
+        open: parseFloat(values['1. open']),
+        high: parseFloat(values['2. high']),
+        low: parseFloat(values['3. low']),
+        close: parseFloat(values['4. close']),
+        volume: parseInt(values['5. volume']),
+      })).reverse();
+    });
+  }
+
+  async searchSymbols(query: string): Promise<Array<{ symbol: string; name: string }>> {
+    return this.queueRequest(async () => {
+      const data = await this.client.get<any>('', {
+        function: 'SYMBOL_SEARCH',
+        keywords: query,
+      }, false);
+
+      this.assertApiResponse(data);
+
+      const matches = data.bestMatches || [];
+      
+      return matches.map((match: any) => ({
+        symbol: match['1. symbol'],
+        name: match['2. name'],
+      }));
+    });
+  }
+}
+
+export const alphaVantageService = new AlphaVantageService();

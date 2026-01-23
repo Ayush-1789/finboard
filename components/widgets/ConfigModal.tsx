@@ -1,0 +1,288 @@
+'use client';
+
+import React, { useState, useEffect } from 'react';
+import { Modal } from '@/components/ui/Modal';
+import { Button } from '@/components/ui/Button';
+import type { FinanceCardConfig, TableConfig, WidgetConfig } from '@/types/widget';
+
+interface Field {
+  key: string;
+  label: string;
+  type: 'string' | 'number' | 'currency' | 'percent';
+}
+
+interface ConfigModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  widgetType: string;
+  config: WidgetConfig;
+  onSave: (config: WidgetConfig) => void;
+}
+
+// Define available fields for each widget type
+const WIDGET_FIELDS: Record<string, Field[]> = {
+  'table': [
+    { key: 'symbol', label: 'Symbol', type: 'string' },
+    { key: 'name', label: 'Company Name', type: 'string' },
+    { key: 'price', label: 'Price', type: 'currency' },
+    { key: 'change', label: 'Change', type: 'currency' },
+    { key: 'changePercent', label: 'Change (%)', type: 'percent' },
+    { key: 'volume', label: 'Volume', type: 'number' },
+    { key: 'high', label: 'High', type: 'currency' },
+    { key: 'low', label: 'Low', type: 'currency' },
+    { key: 'open', label: 'Open', type: 'currency' },
+    { key: 'close', label: 'Close', type: 'currency' },
+  ],
+  'finance-card': [
+    { key: 'symbol', label: 'Symbol', type: 'string' },
+    { key: 'name', label: 'Company Name', type: 'string' },
+    { key: 'price', label: 'Price', type: 'currency' },
+    { key: 'change', label: 'Change', type: 'currency' },
+    { key: 'changePercent', label: 'Change (%)', type: 'percent' },
+    { key: 'volume', label: 'Volume', type: 'number' },
+    { key: 'high', label: 'High', type: 'currency' },
+    { key: 'low', label: 'Low', type: 'currency' },
+  ],
+  'chart': [
+    { key: 'open', label: 'Open Price', type: 'currency' },
+    { key: 'high', label: 'High Price', type: 'currency' },
+    { key: 'low', label: 'Low Price', type: 'currency' },
+    { key: 'close', label: 'Close Price', type: 'currency' },
+    { key: 'volume', label: 'Volume', type: 'number' },
+  ],
+};
+
+export function ConfigModal({ isOpen, onClose, widgetType, config, onSave }: ConfigModalProps) {
+  const [localConfig, setLocalConfig] = useState<WidgetConfig>(config);
+  const availableFields = WIDGET_FIELDS[widgetType] || [];
+
+  useEffect(() => {
+    setLocalConfig(config);
+  }, [config, isOpen]);
+
+  const getActiveFields = () => {
+    if (widgetType === 'table' || widgetType === 'finance-card') {
+      const fields = (localConfig.config as any)?.fields as string[] | undefined;
+      return fields && Array.isArray(fields) ? fields : availableFields.map((f) => f.key);
+    }
+    return (localConfig.visibleFields as string[]) || availableFields.map((f) => f.key);
+  };
+
+  const setActiveFields = (fields: string[]) => {
+    if (widgetType === 'table' || widgetType === 'finance-card') {
+      setLocalConfig({
+        ...localConfig,
+        config: { ...(localConfig.config as any), fields } as any,
+      });
+      return;
+    }
+    setLocalConfig({ ...localConfig, visibleFields: fields });
+  };
+
+  const handleToggleField = (fieldKey: string) => {
+    const currentFields = getActiveFields();
+    const newFields = currentFields.includes(fieldKey)
+      ? currentFields.filter((f) => f !== fieldKey)
+      : [...currentFields, fieldKey];
+    setActiveFields(newFields);
+  };
+
+  const handleSelectAll = () => {
+    setActiveFields(availableFields.map((f) => f.key));
+  };
+
+  const handleDeselectAll = () => {
+    setActiveFields([]);
+  };
+
+  const handleSave = () => {
+    onSave(localConfig);
+    onClose();
+  };
+
+  const visibleFields = getActiveFields();
+
+  return (
+    <Modal isOpen={isOpen} onClose={onClose} title="Configure Widget Fields" size="lg">
+      <div className="space-y-6">
+        {/* Description */}
+        <p className="text-sm text-slate-600 dark:text-slate-400">
+          Select which data fields you want to display in this widget. You can show or hide specific fields to customize the information presented.
+        </p>
+
+        {/* Quick Actions */}
+        <div className="flex gap-2">
+          <Button variant="secondary" size="sm" onClick={handleSelectAll}>
+            Select All
+          </Button>
+          <Button variant="secondary" size="sm" onClick={handleDeselectAll}>
+            Deselect All
+          </Button>
+          <div className="ml-auto text-sm text-slate-600 dark:text-slate-400">
+            {visibleFields.length} of {availableFields.length} selected
+          </div>
+        </div>
+
+        {/* Field List */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 max-h-[400px] overflow-y-auto p-1">
+          {availableFields.map((field) => {
+            const isChecked = visibleFields.includes(field.key);
+            return (
+              <label
+                key={field.key}
+                className={`flex items-start gap-3 p-4 rounded-xl border-2 cursor-pointer transition-all ${
+                  isChecked
+                    ? 'border-blue-500 bg-blue-50 dark:bg-blue-950/30'
+                    : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/50 hover:border-slate-300 dark:hover:border-slate-600'
+                }`}
+              >
+                <input
+                  type="checkbox"
+                  checked={isChecked}
+                  onChange={() => handleToggleField(field.key)}
+                  className="mt-0.5 h-5 w-5 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                />
+                <div className="flex-1 min-w-0">
+                  <div className="font-medium text-slate-900 dark:text-white">
+                    {field.label}
+                  </div>
+                  <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                    Type: {field.type}
+                  </div>
+                </div>
+              </label>
+            );
+          })}
+        </div>
+
+        {/* Widget-specific options */}
+        {widgetType === 'table' && (
+          <div className="pt-4 border-t border-slate-200 dark:border-slate-700">
+            <h3 className="font-medium text-slate-900 dark:text-white mb-3">
+              Table Options
+            </h3>
+            <div className="space-y-3">
+              <label className="flex items-center gap-3">
+                <input
+                  type="checkbox"
+                  checked={localConfig.sortable !== false}
+                  onChange={(e) => setLocalConfig({ ...localConfig, sortable: e.target.checked })}
+                  className="h-5 w-5 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                />
+                <span className="text-sm text-slate-700 dark:text-slate-300">
+                  Enable column sorting
+                </span>
+              </label>
+              <label className="flex items-center gap-3">
+                <input
+                  type="checkbox"
+                  checked={((localConfig.config as TableConfig | undefined)?.searchEnabled ?? true) !== false}
+                  onChange={(e) =>
+                    setLocalConfig({
+                      ...localConfig,
+                      config: { ...(localConfig.config as TableConfig), searchEnabled: e.target.checked },
+                    })
+                  }
+                  className="h-5 w-5 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                />
+                <span className="text-sm text-slate-700 dark:text-slate-300">
+                  Enable search
+                </span>
+              </label>
+              <label className="flex items-center gap-3">
+                <input
+                  type="checkbox"
+                  checked={localConfig.pagination !== false}
+                  onChange={(e) => setLocalConfig({ ...localConfig, pagination: e.target.checked })}
+                  className="h-5 w-5 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                />
+                <span className="text-sm text-slate-700 dark:text-slate-300">
+                  Enable pagination
+                </span>
+              </label>
+            </div>
+          </div>
+        )}
+
+        {widgetType === 'chart' && (
+          <div className="pt-4 border-t border-slate-200 dark:border-slate-700">
+            <h3 className="font-medium text-slate-900 dark:text-white mb-3">
+              Change % Basis
+            </h3>
+            <p className="text-xs text-slate-600 dark:text-slate-400 mb-3">
+              Choose how the change and change % displayed above the chart is calculated.
+            </p>
+            <div className="space-y-2">
+              <label className="flex items-center gap-3">
+                <input
+                  type="radio"
+                  name="chart-change-basis"
+                  checked={((localConfig.config as any)?.changeBasis ?? 'previous') === 'previous'}
+                  onChange={() =>
+                    setLocalConfig({
+                      ...localConfig,
+                      config: { ...(localConfig.config as any), changeBasis: 'previous' },
+                    })
+                  }
+                  className="h-4 w-4 border-slate-300 text-blue-600 focus:ring-blue-500"
+                />
+                <span className="text-sm text-slate-700 dark:text-slate-300">
+                  Previous period (1D/1W/1M)
+                </span>
+              </label>
+              <label className="flex items-center gap-3">
+                <input
+                  type="radio"
+                  name="chart-change-basis"
+                  checked={((localConfig.config as any)?.changeBasis ?? 'previous') === 'range'}
+                  onChange={() =>
+                    setLocalConfig({
+                      ...localConfig,
+                      config: { ...(localConfig.config as any), changeBasis: 'range' },
+                    })
+                  }
+                  className="h-4 w-4 border-slate-300 text-blue-600 focus:ring-blue-500"
+                />
+                <span className="text-sm text-slate-700 dark:text-slate-300">
+                  Range change (first → last)
+                </span>
+              </label>
+            </div>
+          </div>
+        )}
+
+        {widgetType === 'finance-card' && (
+          <div className="pt-4 border-t border-slate-200 dark:border-slate-700">
+            <h3 className="font-medium text-slate-900 dark:text-white mb-3">
+              Card Layout
+            </h3>
+            <select
+              value={((localConfig.config as FinanceCardConfig | undefined)?.layout ?? 'grid')}
+              onChange={(e) =>
+                setLocalConfig({
+                  ...localConfig,
+                  config: { ...(localConfig.config as FinanceCardConfig), layout: e.target.value as any },
+                })
+              }
+              className="w-full rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-4 py-2 text-slate-900 dark:text-white"
+            >
+              <option value="grid">Grid Layout</option>
+              <option value="list">List Layout</option>
+              <option value="single">Single Card</option>
+            </select>
+          </div>
+        )}
+
+        {/* Actions */}
+        <div className="flex gap-3 pt-4 border-t border-slate-200 dark:border-slate-700">
+          <Button variant="secondary" onClick={onClose} className="flex-1">
+            Cancel
+          </Button>
+          <Button onClick={handleSave} className="flex-1">
+            Save Changes
+          </Button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
