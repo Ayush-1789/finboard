@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, Suspense } from 'react';
+import dynamic from 'next/dynamic';
 import {
   DndContext,
   closestCenter,
@@ -20,12 +21,25 @@ import {
 import { CSS } from '@dnd-kit/utilities';
 import { useWidgetStore } from '@/lib/store/widgetStore';
 import type { WidgetConfig } from '@/types/widget';
-import { TableWidget } from '../widgets/TableWidget';
-import { FinanceCardWidget } from '../widgets/FinanceCardWidget';
-import { ChartWidget } from '../widgets/ChartWidget';
 import { Button } from '../ui/Button';
 import { AddWidgetModal } from './AddWidgetModal';
 import { ConfigModal } from '../widgets/ConfigModal';
+import { WidgetSkeleton } from '../ui/Loading';
+
+const TableWidget = dynamic(() => import('../widgets/TableWidget').then(mod => ({ default: mod.TableWidget })), {
+  loading: () => <WidgetSkeleton />,
+  ssr: false,
+});
+
+const FinanceCardWidget = dynamic(() => import('../widgets/FinanceCardWidget').then(mod => ({ default: mod.FinanceCardWidget })), {
+  loading: () => <WidgetSkeleton />,
+  ssr: false,
+});
+
+const ChartWidget = dynamic(() => import('../widgets/ChartWidget').then(mod => ({ default: mod.ChartWidget })), {
+  loading: () => <WidgetSkeleton />,
+  ssr: false,
+});
 
 interface SortableWidgetProps {
   widget: WidgetConfig;
