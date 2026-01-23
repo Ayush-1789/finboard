@@ -17,14 +17,18 @@ export const Modal = ({ isOpen, onClose, title, children, size = 'md' }: ModalPr
       if (e.key === 'Escape') onClose();
     };
 
-    if (isOpen) {
-      document.addEventListener('keydown', handleEscape);
-      document.body.style.overflow = 'hidden';
-      const raf = requestAnimationFrame(() => setAnimateIn(true));
-      return () => cancelAnimationFrame(raf);
+    if (!isOpen) {
+      document.body.style.overflow = 'unset';
+      setAnimateIn(false);
+      return;
     }
 
+    document.addEventListener('keydown', handleEscape);
+    document.body.style.overflow = 'hidden';
+    const raf = requestAnimationFrame(() => setAnimateIn(true));
+
     return () => {
+      cancelAnimationFrame(raf);
       document.removeEventListener('keydown', handleEscape);
       document.body.style.overflow = 'unset';
       setAnimateIn(false);
