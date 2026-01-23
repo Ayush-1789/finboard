@@ -8,6 +8,7 @@ interface WidgetStore {
   selectedWidget: string | null;
   
   addWidget: (widget: Omit<WidgetConfig, 'id' | 'position'>) => void;
+  applyTemplate: (widgets: Omit<WidgetConfig, 'id' | 'position'>[]) => void;
   removeWidget: (id: string) => void;
   updateWidget: (id: string, updates: Partial<WidgetConfig>) => void;
   reorderWidgets: (widgets: WidgetConfig[]) => void;
@@ -32,6 +33,17 @@ export const useWidgetStore = create<WidgetStore>((set, get) => ({
     };
     
     set({ widgets: [...widgets, newWidget] });
+    get().saveWidgets();
+  },
+
+  applyTemplate: (widgets) => {
+    const newWidgets = widgets.map((widget, index) => ({
+      ...widget,
+      id: generateId(),
+      position: index,
+    }));
+
+    set({ widgets: newWidgets, selectedWidget: null });
     get().saveWidgets();
   },
 
@@ -74,9 +86,14 @@ export const useWidgetStore = create<WidgetStore>((set, get) => ({
 
   loadWidgets: () => {
     const widgets = storage.get<WidgetConfig[]>('widgets');
-    if (widgets) {
+    if (Array.isArray(widgets)) {
       set({ widgets });
+      return;
     }
+    if (widgets) {
+      storage.remove('widgets');
+    }
+    set({ widgets: [] });
   },
 
   saveWidgets: () => {
@@ -94,7 +111,14 @@ export const useWidgetStore = create<WidgetStore>((set, get) => ({
 
   importConfig: (config) => {
     try {
-      const widgets = JSON.parse(config) as WidgetConfig[];
+      const parsed = JSON.parse(config);
+      if (!Array.isArray(parsed)) {
+        throw new Error('Configuration must be an array of widgets.');
+      }
+      const widgets = parsed.filter((item) => item && typeof item === 'object') as WidgetConfig[];
+      if (widgets.length === 0) {
+        throw new Error('No widgets found in configuration.');
+      }
       set({ widgets });
       get().saveWidgets();
     } catch (error) {

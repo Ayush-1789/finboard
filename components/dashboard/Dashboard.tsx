@@ -109,7 +109,8 @@ const SortableWidget = ({ widget, onEdit }: SortableWidgetProps) => {
 };
 
 export const Dashboard = () => {
-  const { widgets, reorderWidgets, loadWidgets, exportConfig, importConfig, clearWidgets, updateWidget } = useWidgetStore();
+  const { widgets, reorderWidgets, loadWidgets, exportConfig, importConfig, clearWidgets, updateWidget, applyTemplate } = useWidgetStore();
+  const safeWidgets = Array.isArray(widgets) ? widgets : [];
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [showImportModal, setShowImportModal] = useState(false);
   const [importText, setImportText] = useState('');
@@ -144,9 +145,9 @@ export const Dashboard = () => {
     const { active, over } = event;
 
     if (over && active.id !== over.id) {
-      const oldIndex = widgets.findIndex((w) => w.id === active.id);
-      const newIndex = widgets.findIndex((w) => w.id === over.id);
-      const newWidgets = arrayMove(widgets, oldIndex, newIndex);
+      const oldIndex = safeWidgets.findIndex((w) => w.id === active.id);
+      const newIndex = safeWidgets.findIndex((w) => w.id === over.id);
+      const newWidgets = arrayMove(safeWidgets, oldIndex, newIndex);
       reorderWidgets(newWidgets);
     }
   };
@@ -188,13 +189,156 @@ export const Dashboard = () => {
     URL.revokeObjectURL(url);
   };
 
+  const dashboardTemplates = [
+    {
+      id: 'india-market-pulse',
+      name: 'India Market Pulse',
+      description: 'Trending movers, gainers, and a price chart for India markets.',
+      widgets: [
+        {
+          type: 'table',
+          title: 'India Movers',
+          refreshInterval: 60000,
+          market: 'in',
+          config: {
+            fields: ['symbol', 'name', 'price', 'change', 'changePercent', 'volume'],
+            searchEnabled: true,
+            filterEnabled: true,
+            itemsPerPage: 10,
+          },
+        },
+        {
+          type: 'finance-card',
+          title: 'Top Gainers',
+          refreshInterval: 60000,
+          market: 'in',
+          config: {
+            cardType: 'gainers',
+            fields: ['symbol', 'price', 'change', 'changePercent'],
+            layout: 'grid',
+          },
+        },
+        {
+          type: 'chart',
+          title: 'RELIANCE Trend',
+          refreshInterval: 300000,
+          market: 'in',
+          config: {
+            chartType: 'line',
+            interval: 'daily',
+            symbol: 'RELIANCE',
+            period: 60,
+            changeBasis: 'previous',
+          },
+        },
+      ],
+    },
+    {
+      id: 'us-tech-watch',
+      name: 'US Tech Watch',
+      description: 'US movers with a tech watchlist and spotlight chart.',
+      widgets: [
+        {
+          type: 'table',
+          title: 'US Movers',
+          refreshInterval: 60000,
+          market: 'us',
+          config: {
+            fields: ['symbol', 'name', 'price', 'change', 'changePercent', 'volume'],
+            searchEnabled: true,
+            filterEnabled: true,
+            itemsPerPage: 10,
+          },
+        },
+        {
+          type: 'finance-card',
+          title: 'Tech Watchlist',
+          refreshInterval: 60000,
+          market: 'us',
+          config: {
+            cardType: 'watchlist',
+            fields: ['symbol', 'price', 'change', 'changePercent'],
+            layout: 'list',
+          },
+        },
+        {
+          type: 'chart',
+          title: 'AAPL Price',
+          refreshInterval: 300000,
+          market: 'us',
+          config: {
+            chartType: 'line',
+            interval: 'daily',
+            symbol: 'AAPL',
+            period: 90,
+            changeBasis: 'previous',
+          },
+        },
+      ],
+    },
+    {
+      id: 'compact-overview',
+      name: 'Compact Overview',
+      description: 'Balanced layout for quick glance performance.',
+      widgets: [
+        {
+          type: 'finance-card',
+          title: 'Performance Snapshot',
+          refreshInterval: 60000,
+          market: 'in',
+          config: {
+            cardType: 'performance',
+            fields: ['symbol', 'price', 'change', 'changePercent'],
+            layout: 'list',
+          },
+        },
+        {
+          type: 'chart',
+          title: 'Market Trend',
+          refreshInterval: 300000,
+          market: 'in',
+          config: {
+            chartType: 'line',
+            interval: 'weekly',
+            symbol: 'NIFTY',
+            period: 52,
+            changeBasis: 'previous',
+          },
+        },
+        {
+          type: 'table',
+          title: 'Active Stocks',
+          refreshInterval: 60000,
+          market: 'in',
+          config: {
+            fields: ['symbol', 'name', 'price', 'change', 'changePercent', 'volume'],
+            searchEnabled: true,
+            filterEnabled: true,
+            itemsPerPage: 8,
+          },
+        },
+      ],
+    },
+  ];
+
+  const handleApplyTemplate = (templateId: string) => {
+    const template = dashboardTemplates.find((item) => item.id === templateId);
+    if (!template) return;
+    if (widgets.length > 0) {
+      const confirmReplace = window.confirm('Apply this template? It will replace your current widgets.');
+      if (!confirmReplace) return;
+    }
+    applyTemplate(template.widgets as any);
+  };
+
   const handleImport = () => {
     try {
       importConfig(importText);
       setShowImportModal(false);
       setImportText('');
     } catch (error) {
-      alert('Invalid configuration file. Please check the format.');
+      const message = error instanceof Error ? error.message : 'Invalid configuration file. Please check the format.';
+      alert(message);
     }
   };
 
@@ -229,7 +373,34 @@ export const Dashboard = () => {
           </div>
         </div>
 
-        {widgets.length === 0 ? (
+        <div className="mb-8">
+          <div className="flex items-center justify-between mb-4">
+            <h3 className="text-lg font-semibold text-slate-900 dark:text-white">Dashboard Templates</h3>
+            <span className="text-xs text-slate-500 dark:text-slate-400">Apply a prebuilt layout in one click</span>
+          </div>
+          <div className="grid gap-4 md:grid-cols-3 items-stretch">
+            {dashboardTemplates.map((template) => (
+              <div
+                key={template.id}
+                className="rounded-2xl border border-slate-200/70 dark:border-slate-700/70 bg-white/70 dark:bg-slate-900/60 p-5 shadow-sm h-full flex flex-col"
+              >
+                <h4 className="text-base font-semibold text-slate-900 dark:text-white">
+                  {template.name}
+                </h4>
+                <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
+                  {template.description}
+                </p>
+                <div className="mt-auto pt-4">
+                  <Button variant="secondary" size="sm" onClick={() => handleApplyTemplate(template.id)}>
+                    Use Template
+                  </Button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {safeWidgets.length === 0 ? (
           <div className="bg-white/80 dark:bg-slate-900/70 backdrop-blur-xl rounded-2xl shadow-xl ring-1 ring-black/5 dark:ring-white/10 p-12">
             <div className="text-center">
               <svg
@@ -258,9 +429,9 @@ export const Dashboard = () => {
           </div>
         ) : (
           <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
-            <SortableContext items={widgets.map((w) => w.id)} strategy={verticalListSortingStrategy}>
+            <SortableContext items={safeWidgets.map((w) => w.id)} strategy={verticalListSortingStrategy}>
               <div className="space-y-6">
-                {widgets
+                {safeWidgets
                   .sort((a, b) => a.position - b.position)
                   .map((widget) => (
                     <SortableWidget 
