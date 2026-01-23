@@ -4,7 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { Modal } from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';
 import { Input, Select } from '@/components/ui/Input';
-import type { FinanceCardConfig, TableConfig, WidgetConfig } from '@/types/widget';
+import type { FinanceCardConfig, TableConfig, WidgetConfig, Market } from '@/types/widget';
 
 interface Field {
   key: string;
@@ -273,6 +273,40 @@ export function ConfigModal({ isOpen, onClose, widgetType, config, onSave }: Con
             />
           </div>
         )}
+
+        {/* Market Selection */}
+        <div className="pt-4 border-t border-slate-200 dark:border-slate-700">
+          <h3 className="font-medium text-slate-900 dark:text-white mb-2">
+            Market / Data Source
+          </h3>
+          <p className="text-xs text-slate-600 dark:text-slate-400 mb-3">
+            Choose which market this widget should fetch data from.
+          </p>
+          <div className="inline-flex items-center rounded-full bg-slate-100 dark:bg-slate-800 ring-1 ring-black/5 dark:ring-white/10 p-1">
+            <button
+              type="button"
+              onClick={() => setLocalConfig({ ...localConfig, market: 'in' })}
+              className={`px-4 py-1.5 text-sm font-semibold rounded-full transition-colors ${
+                (localConfig.market ?? 'in') === 'in'
+                  ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900'
+                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+              }`}
+            >
+              India (INR)
+            </button>
+            <button
+              type="button"
+              onClick={() => setLocalConfig({ ...localConfig, market: 'us' })}
+              className={`px-4 py-1.5 text-sm font-semibold rounded-full transition-colors ${
+                localConfig.market === 'us'
+                  ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900'
+                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+              }`}
+            >
+              US (USD)
+            </button>
+          </div>
+        </div>
 
         {/* Common widget options */}
         <div className="pt-4 border-t border-slate-200 dark:border-slate-700">

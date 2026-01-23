@@ -11,6 +11,7 @@ export interface WidgetConfig {
   id: string;
   type: WidgetType;
   title: string;
+  description?: string;
   position: number;
   market?: Market;
   apiEndpoint?: string;

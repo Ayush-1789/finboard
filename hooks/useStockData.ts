@@ -106,14 +106,14 @@ export function useChartData(options: UseChartDataOptions): UseChartDataResult {
       setLoading(true);
       setError(null);
       setRateLimited(false);
-      const chartData = await dataService.getChartData(symbol, points, source, market);
+      const chartData = await dataService.getChartData(symbol, points, source, market, 'daily');
       setData(chartData);
       setLastUpdated(Date.now());
     } catch (err) {
       const isRateLimited = isRateLimitError(err);
       setRateLimited(isRateLimited);
       if (isRateLimited) {
-        const fallback = await dataService.getChartData(symbol, points, 'mock', market);
+        const fallback = await dataService.getChartData(symbol, points, 'mock', market, 'daily');
         setData(fallback);
         setLastUpdated(Date.now());
       } else {

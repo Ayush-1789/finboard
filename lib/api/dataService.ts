@@ -77,7 +77,8 @@ export const dataService = {
     symbol: string,
     points: number = 50,
     source: DataSource = 'mock',
-    market: Market = 'us'
+    market: Market = 'us',
+    interval: 'daily' | 'weekly' | 'monthly' = 'daily'
   ): Promise<ChartDataPoint[]> {
     const service = getService(source);
     const sym = normalizeSymbolForMarket(symbol, market);
@@ -90,7 +91,7 @@ export const dataService = {
       const daily = await (service as typeof alphaVantageService).getDailyData(sym);
       return daily.slice(-points);
     }
-    return (service as typeof mockDataService).getChartData(sym, points, market);
+    return (service as typeof mockDataService).getChartData(sym, points, market, interval);
   },
 
   async searchSymbols(query: string, source: DataSource = 'mock', market: Market = 'us') {

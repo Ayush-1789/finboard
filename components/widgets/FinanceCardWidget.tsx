@@ -188,6 +188,9 @@ export const FinanceCardWidget = ({ title, config, onRemove, onEdit, widgetConfi
       <CardHeader className="flex flex-row items-center justify-between">
         <div className="min-w-0">
           <CardTitle>{title}</CardTitle>
+          {widgetConfig?.description && (
+            <p className="mt-0.5 text-sm text-gray-500 dark:text-gray-400">{widgetConfig.description}</p>
+          )}
           <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-500 dark:text-gray-400">
             <span>Last updated: {lastUpdatedText}</span>
             {refreshInterval === 0 && <span>Auto-refresh off</span>}

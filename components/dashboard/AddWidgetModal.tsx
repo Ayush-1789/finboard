@@ -26,6 +26,7 @@ export const AddWidgetModal = ({ isOpen, onClose }: AddWidgetModalProps) => {
   
   const [widgetType, setWidgetType] = useState<WidgetType>('table');
   const [title, setTitle] = useState('');
+  const [description, setDescription] = useState('');
   const [refreshInterval, setRefreshInterval] = useState(60000);
 
   const [market, setMarket] = useState<Market>('in');
@@ -81,12 +82,14 @@ export const AddWidgetModal = ({ isOpen, onClose }: AddWidgetModalProps) => {
     addWidget({
       type: widgetType,
       title,
+      description: description.trim() || undefined,
       refreshInterval,
       config,
       market,
     });
 
     setTitle('');
+    setDescription('');
     onClose();
   };
 
@@ -148,6 +151,18 @@ export const AddWidgetModal = ({ isOpen, onClose }: AddWidgetModalProps) => {
             onChange={(e) => setTitle(e.target.value)}
             placeholder="Enter widget title"
             required
+          />
+        </div>
+
+        <div>
+          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+            Description <span className="text-gray-400 font-normal">(optional)</span>
+          </label>
+          <Input
+            type="text"
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            placeholder="Brief description of this widget"
           />
         </div>
 

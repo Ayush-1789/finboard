@@ -5,6 +5,7 @@ import {
   Chart as ChartJS,
   CategoryScale,
   LinearScale,
+  TimeScale,
   PointElement,
   LineElement,
   BarElement,
@@ -13,7 +14,9 @@ import {
   Legend,
   Filler,
 } from 'chart.js';
-import { Line } from 'react-chartjs-2';
+import { Line, Chart } from 'react-chartjs-2';
+import { CandlestickController, CandlestickElement } from 'chartjs-chart-financial';
+import 'chartjs-adapter-date-fns';
 import type { ChartDataPoint } from '@/types/api';
 import type { ChartConfig } from '@/types/widget';
 import { dataService } from '@/lib/api/dataService';
@@ -28,9 +31,12 @@ import { formatCurrency, formatLargeNumber } from '@/lib/utils/formatters';
 ChartJS.register(
   CategoryScale,
   LinearScale,
+  TimeScale,
   PointElement,
   LineElement,
   BarElement,
+  CandlestickController,
+  CandlestickElement,
   Title,
   Tooltip,
   Legend,
@@ -63,6 +69,52 @@ export const ChartWidget = ({ title, config, onRemove, onEdit, widgetConfig, dra
   const [rateLimited, setRateLimited] = useState(false);
   const [lastUpdated, setLastUpdated] = useState<number | null>(null);
 
+  const getWeekKey = (date: Date) => {
+    const d = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
+    const dayNum = d.getUTCDay() || 7;
+    d.setUTCDate(d.getUTCDate() + 4 - dayNum);
+    const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
+    const weekNo = Math.ceil((((d.getTime() - yearStart.getTime()) / 86400000) + 1) / 7);
+    return `${d.getUTCFullYear()}-W${weekNo}`;
+  };
+
+  const aggregateData = (items: ChartDataPoint[], interval: 'weekly' | 'monthly') => {
+    const sorted = [...items].sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime());
+    const buckets = new Map<string, ChartDataPoint>();
+
+    for (const point of sorted) {
+      const date = new Date(point.timestamp);
+      const key = interval === 'weekly'
+        ? getWeekKey(date)
+        : `${date.getUTCFullYear()}-${date.getUTCMonth() + 1}`;
+
+      const existing = buckets.get(key);
+      if (!existing) {
+        const timestamp = interval === 'weekly'
+          ? new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate() - ((date.getUTCDay() || 7) - 1))).toISOString()
+          : new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1)).toISOString();
+
+        buckets.set(key, {
+          timestamp,
+          open: point.open,
+          high: point.high,
+          low: point.low,
+          close: point.close,
+          volume: point.volume,
+        });
+      } else {
+        existing.high = Math.max(existing.high, point.high);
+        existing.low = Math.min(existing.low, point.low);
+        existing.close = point.close;
+        if (existing.volume !== undefined || point.volume !== undefined) {
+          existing.volume = (existing.volume ?? 0) + (point.volume ?? 0);
+        }
+      }
+    }
+
+    return Array.from(buckets.values()).sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime());
+  };
+
   useEffect(() => {
     loadData();
     
@@ -78,18 +130,27 @@ export const ChartWidget = ({ title, config, onRemove, onEdit, widgetConfig, dra
       setError(null);
       setRateLimited(false);
       
-      const points = config.interval === 'daily' ? 30 : config.interval === 'weekly' ? 52 : 12;
-      const chartData = await dataService.getChartData(config.symbol, points, source, market);
-      
-      setData(chartData);
+      const fetchPoints = config.interval === 'monthly' ? 365 : config.interval === 'weekly' ? 90 : 30;
+      const targetPoints = config.interval === 'daily' ? 30 : 12;
+      const chartData = await dataService.getChartData(config.symbol, fetchPoints, source, market, config.interval);
+
+      const normalized = config.interval === 'daily'
+        ? chartData
+        : aggregateData(chartData, config.interval === 'weekly' ? 'weekly' : 'monthly');
+
+      setData(normalized.slice(-targetPoints));
       setLastUpdated(Date.now());
     } catch (err) {
       const rateLimited = isRateLimitError(err);
       setRateLimited(rateLimited);
       if (rateLimited) {
-        const points = config.interval === 'daily' ? 30 : config.interval === 'weekly' ? 52 : 12;
-        const fallback = await dataService.getChartData(config.symbol, points, 'mock', market);
-        setData(fallback);
+        const fetchPoints = config.interval === 'monthly' ? 365 : config.interval === 'weekly' ? 90 : 30;
+        const targetPoints = config.interval === 'daily' ? 30 : 12;
+        const fallback = await dataService.getChartData(config.symbol, fetchPoints, 'mock', market, config.interval);
+        const normalized = config.interval === 'daily'
+          ? fallback
+          : aggregateData(fallback, config.interval === 'weekly' ? 'weekly' : 'monthly');
+        setData(normalized.slice(-targetPoints));
         setLastUpdated(Date.now());
       } else {
         setError(err instanceof Error ? err.message : 'Failed to load chart data');
@@ -108,83 +169,66 @@ export const ChartWidget = ({ title, config, onRemove, onEdit, widgetConfig, dra
     ? 'close'
     : (selectedFields.find((f: string) => f !== 'volume') as 'open' | 'high' | 'low' | 'close' | undefined) ?? 'close';
 
-  const chartData = {
-    labels: data.map((d) => {
-      const date = new Date(d.timestamp);
-      if (config.interval === 'daily') {
-        return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-      } else if (config.interval === 'weekly') {
-        return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-      } else {
-        return date.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
-      }
-    }),
-    datasets: config.chartType === 'line'
-      ? [
-          {
-            label: config.symbol,
-            data: data.map((d) => (d as any)[lineField] as number),
-            borderColor: 'rgb(59, 130, 246)',
-            backgroundColor: 'rgba(59, 130, 246, 0.1)',
-            fill: true,
-            tension: 0.4,
-            pointRadius: 0,
-            pointHoverRadius: 6,
-            borderWidth: 2,
-          },
-        ]
-      : [
-          ...(selectedFields.includes('open')
-            ? [
-                {
-                  label: 'Open',
-                  data: data.map((d) => d.open),
-                  borderColor: 'rgb(148, 163, 184)',
-                  backgroundColor: 'rgba(148, 163, 184, 0.35)',
-                },
-              ]
-            : []),
-          {
-            label: 'High',
-            data: data.map((d) => d.high),
-            borderColor: 'rgb(34, 197, 94)',
-            backgroundColor: 'rgba(34, 197, 94, 0.5)',
-          },
-          {
-            label: 'Low',
-            data: data.map((d) => d.low),
-            borderColor: 'rgb(239, 68, 68)',
-            backgroundColor: 'rgba(239, 68, 68, 0.5)',
-          },
-          {
-            label: 'Close',
-            data: data.map((d) => d.close),
-            borderColor: 'rgb(59, 130, 246)',
-            backgroundColor: 'rgba(59, 130, 246, 0.5)',
-          },
-        ].filter((ds: any) => {
-          const label = String(ds?.label || '').toLowerCase();
-          if (label === 'open') return selectedFields.includes('open');
-          if (label === 'high') return selectedFields.includes('high');
-          if (label === 'low') return selectedFields.includes('low');
-          if (label === 'close') return selectedFields.includes('close');
-          return true;
-        }),
+  const labels = data.map((d) => {
+    const date = new Date(d.timestamp);
+    if (config.interval === 'daily') {
+      return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+    } else if (config.interval === 'weekly') {
+      return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+    } else {
+      return date.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+    }
+  });
+
+  const lineData = {
+    labels,
+    datasets: [
+      {
+        label: config.symbol,
+        data: data.map((d) => Number((d as any)[lineField] ?? 0)),
+        borderColor: 'rgb(59, 130, 246)',
+        backgroundColor: 'rgba(59, 130, 246, 0.1)',
+        fill: true,
+        tension: 0.4,
+        pointRadius: 0,
+        pointHoverRadius: 6,
+        borderWidth: 2,
+      },
+    ],
   };
 
-  const options = {
+  const timePoints = data.map((d) => new Date(d.timestamp).getTime());
+
+  const candlestickData = {
+    datasets: [
+      {
+        label: config.symbol,
+        data: data
+          .map((d, i) => ({
+            x: timePoints[i],
+            o: Number(d.open),
+            h: Number(d.high),
+            l: Number(d.low),
+            c: Number(d.close),
+          }))
+          .filter((d) => [d.o, d.h, d.l, d.c].every((v) => Number.isFinite(v))),
+        color: {
+          up: '#22c55e',
+          down: '#ef4444',
+          unchanged: '#94a3b8',
+        },
+        barThickness: 6,
+        maxBarThickness: 10,
+      } as any,
+    ],
+  };
+
+  const lineOptions = {
     responsive: true,
     maintainAspectRatio: false,
     plugins: {
       legend: {
-        display: config.chartType === 'candlestick',
-        position: 'top' as const,
-        labels: {
-          color: isDark ? '#e5e7eb' : '#374151',
-          font: {
-            size: 12,
-          },
-        },
+        display: false,
       },
       tooltip: {
         mode: 'index' as const,
@@ -236,6 +280,71 @@ export const ChartWidget = ({ title, config, onRemove, onEdit, widgetConfig, dra
     },
   };
 
+  const timeUnit: 'day' | 'week' | 'month' = config.interval === 'daily'
+    ? 'day'
+    : config.interval === 'weekly'
+      ? 'week'
+      : 'month';
+
+  const candlestickOptions: any = {
+    responsive: true,
+    maintainAspectRatio: false,
+    parsing: false,
+    normalized: true,
+    plugins: {
+      legend: {
+        display: false,
+      },
+      tooltip: {
+        backgroundColor: isDark ? '#1f2937' : '#ffffff',
+        titleColor: isDark ? '#ffffff' : '#000000',
+        bodyColor: isDark ? '#e5e7eb' : '#374151',
+        borderColor: isDark ? '#374151' : '#e5e7eb',
+        borderWidth: 1,
+        padding: 12,
+        callbacks: {
+          label: (context: any) => {
+            const raw = context.raw || {};
+            const o = formatCurrency(raw.o, currency);
+            const h = formatCurrency(raw.h, currency);
+            const l = formatCurrency(raw.l, currency);
+            const c = formatCurrency(raw.c, currency);
+            return `O: ${o}  H: ${h}  L: ${l}  C: ${c}`;
+          },
+        },
+      },
+    },
+    scales: {
+      x: {
+        type: 'time',
+        time: {
+          unit: timeUnit,
+          tooltipFormat: timeUnit === 'month' ? 'MMM yyyy' : 'MMM d',
+        },
+        grid: {
+          display: false,
+          color: isDark ? '#374151' : '#e5e7eb',
+        },
+        ticks: {
+          color: isDark ? '#9ca3af' : '#6b7280',
+          maxRotation: 45,
+          minRotation: 0,
+        },
+      },
+      y: {
+        grid: {
+          color: isDark ? '#374151' : '#e5e7eb',
+        },
+        ticks: {
+          color: isDark ? '#9ca3af' : '#6b7280',
+          callback: function (value: any) {
+            return formatCurrency(value, currency);
+          },
+        },
+      },
+    },
+  };
+
   const latestData = data[data.length - 1];
   const basis = config.changeBasis ?? 'previous';
   const referenceData =
@@ -263,6 +372,9 @@ export const ChartWidget = ({ title, config, onRemove, onEdit, widgetConfig, dra
       <CardHeader className="flex flex-row items-center justify-between">
         <div className="min-w-0">
           <CardTitle>{title}</CardTitle>
+          {widgetConfig?.description && (
+            <p className="mt-0.5 text-sm text-gray-500 dark:text-gray-400">{widgetConfig.description}</p>
+          )}
           <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-500 dark:text-gray-400">
             <span>Last updated: {lastUpdatedText}</span>
             {refreshInterval === 0 && <span>Auto-refresh off</span>}
@@ -318,9 +430,15 @@ export const ChartWidget = ({ title, config, onRemove, onEdit, widgetConfig, dra
             className="mb-4"
           />
         )}
-        <div style={{ height: '300px' }}>
-          <Line data={chartData} options={options} />
-        </div>
+        {config.chartType === 'candlestick' ? (
+          <div style={{ height: '300px' }}>
+            <Chart type="candlestick" data={candlestickData} options={candlestickOptions} />
+          </div>
+        ) : (
+          <div style={{ height: '300px' }}>
+            <Line data={lineData} options={lineOptions} />
+          </div>
+        )}
         
         {latestData && (
           <div className="mt-4 pt-4 border-t border-gray-200 dark:border-gray-700">

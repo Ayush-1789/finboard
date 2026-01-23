@@ -118,19 +118,28 @@ export const mockDataService = {
     });
   },
 
-  getChartData: async (symbol: string, points: number = 50, market: Market = 'us'): Promise<ChartDataPoint[]> => {
+  getChartData: async (
+    symbol: string,
+    points: number = 50,
+    market: Market = 'us',
+    interval: 'daily' | 'weekly' | 'monthly' = 'daily'
+  ): Promise<ChartDataPoint[]> => {
     await new Promise(resolve => setTimeout(resolve, 500));
     
     const now = Date.now();
-    const interval = 5 * 60 * 1000;
+    const intervalMs = interval === 'monthly'
+      ? 30 * 24 * 60 * 60 * 1000
+      : interval === 'weekly'
+        ? 7 * 24 * 60 * 60 * 1000
+        : 24 * 60 * 60 * 1000;
     let basePrice = market === 'in'
       ? 900 + Math.random() * 1800
       : 100 + Math.random() * 100;
     
     return Array.from({ length: points }, (_, i) => {
-      const timestamp = new Date(now - (points - i - 1) * interval).toISOString();
+      const timestamp = new Date(now - (points - i - 1) * intervalMs).toISOString();
       const open = basePrice;
-      const change = (Math.random() - 0.5) * 5;
+      const change = (Math.random() - 0.5) * (interval === 'daily' ? 5 : interval === 'weekly' ? 12 : 20);
       const close = basePrice + change;
       const high = Math.max(open, close) + Math.random() * 2;
       const low = Math.min(open, close) - Math.random() * 2;
