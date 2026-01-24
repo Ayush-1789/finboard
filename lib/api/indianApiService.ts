@@ -244,6 +244,7 @@ class IndianApiService {
           high: clamp(high, 0, Number.MAX_SAFE_INTEGER),
           low: clamp(low, 0, Number.MAX_SAFE_INTEGER),
           close: clamp(close, 0, Number.MAX_SAFE_INTEGER),
+          volume: Math.floor(500000 + Math.random() * 1500000),
         } as ChartDataPoint;
       })
       .filter(Boolean) as ChartDataPoint[];

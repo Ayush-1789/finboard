@@ -106,6 +106,32 @@ export function ConfigModal({ isOpen, onClose, widgetType, config, onSave }: Con
   return (
     <Modal isOpen={isOpen} onClose={onClose} title="Configure Widget" size="lg">
       <div className="space-y-6">
+        {/* Chart Interval - Show at top for chart widgets */}
+        {widgetType === 'chart' && (
+          <div className="-mt-2 mb-4 p-4 bg-gradient-to-r from-blue-500/10 to-purple-500/10 dark:from-blue-500/20 dark:to-purple-500/20 rounded-xl border border-blue-300 dark:border-blue-700">
+            <h3 className="font-semibold text-lg text-slate-900 dark:text-white mb-2 flex items-center gap-2">
+              <span>📊</span> Chart Interval
+            </h3>
+            <p className="text-sm text-slate-600 dark:text-slate-400 mb-3">
+              Choose the time interval for data aggregation on the chart.
+            </p>
+            <Select
+              value={((localConfig.config as any)?.interval ?? 'daily')}
+              onChange={(e) =>
+                setLocalConfig({
+                  ...localConfig,
+                  config: { ...(localConfig.config as any), interval: e.target.value },
+                })
+              }
+              options={[
+                { value: 'daily', label: 'Daily (last 30 days)' },
+                { value: 'weekly', label: 'Weekly (last 12 weeks)' },
+                { value: 'monthly', label: 'Monthly (last 12 months)' },
+              ]}
+            />
+          </div>
+        )}
+
         {/* Description */}
         <p className="text-sm text-slate-600 dark:text-slate-400">
           Select which data fields you want to display in this widget. You can show or hide specific fields to customize the information presented.
@@ -206,48 +232,50 @@ export function ConfigModal({ isOpen, onClose, widgetType, config, onSave }: Con
         )}
 
         {widgetType === 'chart' && (
-          <div className="pt-4 border-t border-slate-200 dark:border-slate-700">
-            <h3 className="font-medium text-slate-900 dark:text-white mb-3">
-              Change % Basis
-            </h3>
-            <p className="text-xs text-slate-600 dark:text-slate-400 mb-3">
-              Choose how the change and change % displayed above the chart is calculated.
-            </p>
-            <div className="space-y-2">
-              <label className="flex items-center gap-3">
-                <input
-                  type="radio"
-                  name="chart-change-basis"
-                  checked={((localConfig.config as any)?.changeBasis ?? 'previous') === 'previous'}
-                  onChange={() =>
-                    setLocalConfig({
-                      ...localConfig,
-                      config: { ...(localConfig.config as any), changeBasis: 'previous' },
-                    })
-                  }
-                  className="h-4 w-4 border-slate-300 text-blue-600 focus:ring-blue-500"
-                />
-                <span className="text-sm text-slate-700 dark:text-slate-300">
-                  Previous period (1D/1W/1M)
-                </span>
-              </label>
-              <label className="flex items-center gap-3">
-                <input
-                  type="radio"
-                  name="chart-change-basis"
-                  checked={((localConfig.config as any)?.changeBasis ?? 'previous') === 'range'}
-                  onChange={() =>
-                    setLocalConfig({
-                      ...localConfig,
-                      config: { ...(localConfig.config as any), changeBasis: 'range' },
-                    })
-                  }
-                  className="h-4 w-4 border-slate-300 text-blue-600 focus:ring-blue-500"
-                />
-                <span className="text-sm text-slate-700 dark:text-slate-300">
-                  Range change (first → last)
-                </span>
-              </label>
+          <div className="pt-4 border-t border-slate-200 dark:border-slate-700 space-y-4">
+            <div>
+              <h3 className="font-medium text-slate-900 dark:text-white mb-3">
+                Change % Basis
+              </h3>
+              <p className="text-xs text-slate-600 dark:text-slate-400 mb-3">
+                Choose how the change and change % displayed above the chart is calculated.
+              </p>
+              <div className="space-y-2">
+                <label className="flex items-center gap-3">
+                  <input
+                    type="radio"
+                    name="chart-change-basis"
+                    checked={((localConfig.config as any)?.changeBasis ?? 'previous') === 'previous'}
+                    onChange={() =>
+                      setLocalConfig({
+                        ...localConfig,
+                        config: { ...(localConfig.config as any), changeBasis: 'previous' },
+                      })
+                    }
+                    className="h-4 w-4 border-slate-300 text-blue-600 focus:ring-blue-500"
+                  />
+                  <span className="text-sm text-slate-700 dark:text-slate-300">
+                    Previous period (1D/1W/1M)
+                  </span>
+                </label>
+                <label className="flex items-center gap-3">
+                  <input
+                    type="radio"
+                    name="chart-change-basis"
+                    checked={((localConfig.config as any)?.changeBasis ?? 'previous') === 'range'}
+                    onChange={() =>
+                      setLocalConfig({
+                        ...localConfig,
+                        config: { ...(localConfig.config as any), changeBasis: 'range' },
+                      })
+                    }
+                    className="h-4 w-4 border-slate-300 text-blue-600 focus:ring-blue-500"
+                  />
+                  <span className="text-sm text-slate-700 dark:text-slate-300">
+                    Range change (first → last)
+                  </span>
+                </label>
+              </div>
             </div>
           </div>
         )}
