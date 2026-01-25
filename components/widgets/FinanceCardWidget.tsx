@@ -227,9 +227,9 @@ export const FinanceCardWidget = ({ title, config, onRemove, onEdit, widgetConfi
       <CardContent>
         {rateLimited && (
           <Notice
-            tone="warning"
-            title="API request queued"
-            description="Alpha Vantage limits 1 request/second. Requests are queued automatically - data will load shortly."
+            tone="info"
+            title="Using demo data"
+            description="API rate limit reached. Showing demo data instead. Your real data will load on the next refresh."
             className="mb-4"
           />
         )}

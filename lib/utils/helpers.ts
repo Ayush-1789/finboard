@@ -2,7 +2,7 @@ export const generateId = (): string => {
   return `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
 };
 
-export const debounce = <T extends (...args: unknown[]) => unknown>(
+export const debounce = <T extends (...args: never[]) => void>(
   func: T,
   delay: number
 ): ((...args: Parameters<T>) => void) => {

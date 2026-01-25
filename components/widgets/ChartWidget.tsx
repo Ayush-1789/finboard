@@ -301,8 +301,6 @@ export const ChartWidget = ({ title, config, onRemove, onEdit, widgetConfig, dra
   const candlestickOptions = {
     responsive: true,
     maintainAspectRatio: false,
-    parsing: false,
-    normalized: true,
     plugins: {
       legend: {
         display: false,
@@ -315,8 +313,8 @@ export const ChartWidget = ({ title, config, onRemove, onEdit, widgetConfig, dra
         borderWidth: 1,
         padding: 12,
         callbacks: {
-          label: (context: { raw?: { o?: number; h?: number; l?: number; c?: number } }) => {
-            const raw = context.raw || {};
+          label: (context: { raw: unknown }) => {
+            const raw = (context.raw as { o?: number; h?: number; l?: number; c?: number }) || {};
             const o = formatCurrency(raw.o || 0, currency);
             const h = formatCurrency(raw.h || 0, currency);
             const l = formatCurrency(raw.l || 0, currency);
@@ -436,9 +434,9 @@ export const ChartWidget = ({ title, config, onRemove, onEdit, widgetConfig, dra
       <CardContent>
         {rateLimited && (
           <Notice
-            tone="warning"
-            title="API request queued"
-            description="Alpha Vantage limits 1 request/second. Requests are queued automatically - data will load shortly."
+            tone="info"
+            title="Using demo data"
+            description="API rate limit reached. Showing demo data instead. Your real data will load on the next refresh."
             className="mb-4"
           />
         )}

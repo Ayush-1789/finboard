@@ -103,7 +103,7 @@ export const TableWidget = ({ title, config, onRemove, onEdit, widgetConfig, dra
       const needle = filterValue.trim();
       if (needle && filterField) {
         result = result.filter((stock) => {
-          const value = (stock as Record<string, unknown>)[filterField];
+          const value = (stock as unknown as Record<string, unknown>)[filterField];
           if (value === undefined || value === null) return false;
           // Numeric comparison for numeric fields
           if (["price","change","changePercent","volume","open","close","high","low"].includes(filterField)) {
@@ -215,9 +215,9 @@ export const TableWidget = ({ title, config, onRemove, onEdit, widgetConfig, dra
       <CardContent>
         {rateLimited && (
           <Notice
-            tone="warning"
-            title="API request queued"
-            description="Alpha Vantage limits 1 request/second. Requests are queued automatically - data will load shortly."
+            tone="info"
+            title="Using demo data"
+            description="API rate limit reached. Showing demo data instead. Your real data will load on the next refresh."
             className="mb-4"
           />
         )}
