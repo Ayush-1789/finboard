@@ -47,7 +47,9 @@ export const TableWidget = ({
   const [searchTerm, setSearchTerm] = useState('');
   const [filterField, setFilterField] = useState<string>(config.fields?.[0] ?? 'symbol');
   const [filterValue, setFilterValue] = useState('');
-  const [filterOperator, setFilterOperator] = useState<'eq' | 'lt' | 'gt'>('eq');
+  const [filterOperator, setFilterOperator] = useState<
+    'contains' | 'equals' | 'startsWith' | 'endsWith' | 'eq' | 'lt' | 'gt'
+  >('contains');
   const [currentPage, setCurrentPage] = useState(1);
   const [sortField, setSortField] = useState<keyof StockData>('symbol');
   const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc');
@@ -92,6 +94,43 @@ export const TableWidget = ({
       })
     : '—';
 
+  // Field type detection
+  const numericFields = useMemo(
+    () => [
+      'price',
+      'change',
+      'changePercent',
+      'volume',
+      'open',
+      'close',
+      'high',
+      'low',
+      'marketCap',
+    ],
+    []
+  );
+
+  const isNumericField = (field: string) => numericFields.includes(field);
+
+  // Get appropriate operators for the selected field
+  const getOperatorsForField = (field: string) => {
+    if (isNumericField(field)) {
+      return [
+        { value: 'eq', label: 'Equals (=)' },
+        { value: 'gt', label: 'Greater than (>)' },
+        { value: 'lt', label: 'Less than (<)' },
+      ];
+    } else {
+      return [
+        { value: 'contains', label: 'Contains' },
+        { value: 'equals', label: 'Equals' },
+        { value: 'startsWith', label: 'Starts with' },
+        { value: 'endsWith', label: 'Ends with' },
+      ];
+    }
+  };
+
+  // Reset operator when field changes to appropriate default
   useEffect(() => {
     if (!config.filterEnabled) return;
     if (!Array.isArray(config.fields) || config.fields.length === 0) return;
@@ -99,6 +138,20 @@ export const TableWidget = ({
       setFilterField(config.fields[0]);
     }
   }, [config.filterEnabled, config.fields, filterField]);
+
+  useEffect(() => {
+    // Set default operator based on field type
+    const isNumeric = numericFields.includes(filterField);
+    if (isNumeric) {
+      if (!['eq', 'lt', 'gt'].includes(filterOperator)) {
+        setFilterOperator('eq');
+      }
+    } else {
+      if (!['contains', 'equals', 'startsWith', 'endsWith'].includes(filterOperator)) {
+        setFilterOperator('contains');
+      }
+    }
+  }, [filterField, filterOperator, numericFields]);
 
   const filteredData = useMemo(() => {
     let result = data;
@@ -117,28 +170,55 @@ export const TableWidget = ({
         result = result.filter((stock) => {
           const value = (stock as unknown as Record<string, unknown>)[filterField];
           if (value === undefined || value === null) return false;
+
           // Numeric comparison for numeric fields
-          if (
-            ['price', 'change', 'changePercent', 'volume', 'open', 'close', 'high', 'low'].includes(
-              filterField
-            )
-          ) {
+          if (numericFields.includes(filterField)) {
             const numValue = Number(value);
             const numNeedle = Number(needle);
             if (isNaN(numValue) || isNaN(numNeedle)) return false;
-            if (filterOperator === 'eq') return numValue === numNeedle;
-            if (filterOperator === 'lt') return numValue < numNeedle;
-            if (filterOperator === 'gt') return numValue > numNeedle;
-            return false;
+
+            switch (filterOperator) {
+              case 'eq':
+                return numValue === numNeedle;
+              case 'lt':
+                return numValue < numNeedle;
+              case 'gt':
+                return numValue > numNeedle;
+              default:
+                return false;
+            }
           }
-          // String comparison for non-numeric fields
-          return String(value).toLowerCase().includes(needle.toLowerCase());
+
+          // String comparison for string fields
+          const strValue = String(value).toLowerCase();
+          const strNeedle = needle.toLowerCase();
+
+          switch (filterOperator) {
+            case 'contains':
+              return strValue.includes(strNeedle);
+            case 'equals':
+              return strValue === strNeedle;
+            case 'startsWith':
+              return strValue.startsWith(strNeedle);
+            case 'endsWith':
+              return strValue.endsWith(strNeedle);
+            default:
+              return false;
+          }
         });
       }
     }
 
     return result;
-  }, [data, searchTerm, config.filterEnabled, filterField, filterValue, filterOperator]);
+  }, [
+    data,
+    searchTerm,
+    config.filterEnabled,
+    filterField,
+    filterValue,
+    filterOperator,
+    numericFields,
+  ]);
 
   const sortedData = useMemo(() => {
     return [...filteredData].sort((a, b) => {
@@ -264,60 +344,72 @@ export const TableWidget = ({
         )}
 
         {config.filterEnabled && (
-          <div className="mb-4 grid grid-cols-1 sm:grid-cols-4 gap-2">
-            <Select
-              value={filterField}
-              onChange={(e) => {
-                setFilterField(e.target.value);
-                setCurrentPage(1);
-              }}
-              options={config.fields.map((field) => ({
-                value: field,
-                label:
-                  field === 'symbol'
-                    ? 'RIC'
-                    : field === 'name'
-                      ? 'Name'
-                      : field === 'price'
-                        ? 'Price'
-                        : field === 'change'
-                          ? 'Change'
-                          : field === 'changePercent'
-                            ? 'Change %'
-                            : field === 'volume'
-                              ? 'Volume'
-                              : field,
-              }))}
-            />
-            <Select
-              value={filterOperator}
-              onChange={(e) => setFilterOperator(e.target.value as 'eq' | 'lt' | 'gt')}
-              options={[
-                { value: 'eq', label: '=' },
-                { value: 'lt', label: '<' },
-                { value: 'gt', label: '>' },
-              ]}
-            />
-            <Input
-              type="text"
-              placeholder="Filter value..."
-              value={filterValue}
-              onChange={(e) => {
-                setFilterValue(e.target.value);
-                setCurrentPage(1);
-              }}
-            />
-            <button
-              type="button"
-              className="px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 text-sm text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50"
-              onClick={() => {
-                setFilterValue('');
-                setCurrentPage(1);
-              }}
-              disabled={!filterValue}
-            >
-              Clear filter
-            </button>
+          <div className="mb-4 space-y-2">
+            <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
+              <Select
+                value={filterField}
+                onChange={(e) => {
+                  setFilterField(e.target.value);
+                  setCurrentPage(1);
+                }}
+                options={config.fields.map((field) => ({
+                  value: field,
+                  label:
+                    field === 'symbol'
+                      ? 'RIC'
+                      : field === 'name'
+                        ? 'Name'
+                        : field === 'price'
+                          ? 'Price'
+                          : field === 'change'
+                            ? 'Change'
+                            : field === 'changePercent'
+                              ? 'Change %'
+                              : field === 'volume'
+                                ? 'Volume'
+                                : field.charAt(0).toUpperCase() + field.slice(1),
+                }))}
+              />
+              <Select
+                value={filterOperator}
+                onChange={(e) =>
+                  setFilterOperator(
+                    e.target.value as 'contains' | 'equals' | 'startsWith' | 'endsWith' | 'eq' | 'lt' | 'gt'
+                  )
+                }
+                options={getOperatorsForField(filterField)}
+              />
+              <Input
+                type={isNumericField(filterField) ? 'number' : 'text'}
+                placeholder={isNumericField(filterField) ? 'Enter number...' : 'Enter text...'}
+                value={filterValue}
+                onChange={(e) => {
+                  setFilterValue(e.target.value);
+                  setCurrentPage(1);
+                }}
+              />
+              <button
+                type="button"
+                className="px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 text-sm text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50 transition-colors"
+                onClick={() => {
+                  setFilterValue('');
+                  setCurrentPage(1);
+                }}
+                disabled={!filterValue}
+              >
+                Clear
+              </button>
+            </div>
+            {filterValue && (
+              <div className="text-xs text-gray-500 dark:text-gray-400 px-1">
+                Filtering: {config.fields.find((f) => f === filterField) || filterField}{' '}
+                {getOperatorsForField(filterField)
+                  .find((op) => op.value === filterOperator)
+                  ?.label.toLowerCase()}{' '}
+                &quot;{filterValue}&quot; • {sortedData.length} result
+                {sortedData.length !== 1 ? 's' : ''}
+              </div>
+            )}
           </div>
         )}
 
