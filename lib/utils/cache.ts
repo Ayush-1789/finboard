@@ -7,14 +7,14 @@ const DEFAULT_TTL = 5 * 60 * 1000;
 export const cacheManager = {
   get: <T>(key: string): T | null => {
     const cached = cache.get(key);
-    
+
     if (!cached) return null;
-    
+
     if (Date.now() > cached.expiresAt) {
       cache.delete(key);
       return null;
     }
-    
+
     return cached.data as T;
   },
 
@@ -24,20 +24,20 @@ export const cacheManager = {
       timestamp: Date.now(),
       expiresAt: Date.now() + ttl,
     };
-    
+
     cache.set(key, cachedData);
   },
 
   has: (key: string): boolean => {
     const cached = cache.get(key);
-    
+
     if (!cached) return false;
-    
+
     if (Date.now() > cached.expiresAt) {
       cache.delete(key);
       return false;
     }
-    
+
     return true;
   },
 
@@ -47,7 +47,7 @@ export const cacheManager = {
 
   invalidatePattern: (pattern: string): void => {
     const keys = Array.from(cache.keys());
-    keys.forEach(key => {
+    keys.forEach((key) => {
       if (key.includes(pattern)) {
         cache.delete(key);
       }

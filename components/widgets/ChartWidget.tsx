@@ -53,7 +53,15 @@ interface ChartWidgetProps {
   refreshInterval?: number;
 }
 
-export const ChartWidget = ({ title, config, onRemove, onEdit, widgetConfig, dragHandle, refreshInterval = 60000 }: ChartWidgetProps) => {
+export const ChartWidget = ({
+  title,
+  config,
+  onRemove,
+  onEdit,
+  widgetConfig,
+  dragHandle,
+  refreshInterval = 60000,
+}: ChartWidgetProps) => {
   const source = useDataSourceStore((state) => state.source);
   const market = widgetConfig?.market === 'in' ? 'in' : 'us';
   const currency = market === 'in' ? 'INR' : 'USD';
@@ -74,25 +82,35 @@ export const ChartWidget = ({ title, config, onRemove, onEdit, widgetConfig, dra
     const dayNum = d.getUTCDay() || 7;
     d.setUTCDate(d.getUTCDate() + 4 - dayNum);
     const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
-    const weekNo = Math.ceil((((d.getTime() - yearStart.getTime()) / 86400000) + 1) / 7);
+    const weekNo = Math.ceil(((d.getTime() - yearStart.getTime()) / 86400000 + 1) / 7);
     return `${d.getUTCFullYear()}-W${weekNo}`;
   };
 
   const aggregateData = (items: ChartDataPoint[], interval: 'weekly' | 'monthly') => {
-    const sorted = [...items].sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime());
+    const sorted = [...items].sort(
+      (a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime()
+    );
     const buckets = new Map<string, ChartDataPoint>();
 
     for (const point of sorted) {
       const date = new Date(point.timestamp);
-      const key = interval === 'weekly'
-        ? getWeekKey(date)
-        : `${date.getUTCFullYear()}-${date.getUTCMonth() + 1}`;
+      const key =
+        interval === 'weekly'
+          ? getWeekKey(date)
+          : `${date.getUTCFullYear()}-${date.getUTCMonth() + 1}`;
 
       const existing = buckets.get(key);
       if (!existing) {
-        const timestamp = interval === 'weekly'
-          ? new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate() - ((date.getUTCDay() || 7) - 1))).toISOString()
-          : new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1)).toISOString();
+        const timestamp =
+          interval === 'weekly'
+            ? new Date(
+                Date.UTC(
+                  date.getUTCFullYear(),
+                  date.getUTCMonth(),
+                  date.getUTCDate() - ((date.getUTCDay() || 7) - 1)
+                )
+              ).toISOString()
+            : new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1)).toISOString();
 
         buckets.set(key, {
           timestamp,
@@ -112,12 +130,14 @@ export const ChartWidget = ({ title, config, onRemove, onEdit, widgetConfig, dra
       }
     }
 
-    return Array.from(buckets.values()).sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime());
+    return Array.from(buckets.values()).sort(
+      (a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime()
+    );
   };
 
   useEffect(() => {
     loadData();
-    
+
     if (refreshInterval > 0) {
       const interval = setInterval(loadData, refreshInterval);
       return () => clearInterval(interval);
@@ -130,20 +150,31 @@ export const ChartWidget = ({ title, config, onRemove, onEdit, widgetConfig, dra
       setLoading(true);
       setError(null);
       setRateLimited(false);
-      
-      const fetchPoints = config.interval === 'monthly' ? 365 : config.interval === 'weekly' ? 90 : 30;
+
+      const fetchPoints =
+        config.interval === 'monthly' ? 365 : config.interval === 'weekly' ? 90 : 30;
       const targetPoints = config.interval === 'daily' ? 30 : 12;
-      const chartData = await dataService.getChartData(config.symbol, fetchPoints, source, market, config.interval);
+      const chartData = await dataService.getChartData(
+        config.symbol,
+        fetchPoints,
+        source,
+        market,
+        config.interval
+      );
 
       // Ensure volume exists for all data points (some APIs don't provide volume)
-      const withVolume = chartData.map(point => ({
+      const withVolume = chartData.map((point) => ({
         ...point,
-        volume: (point.volume && point.volume > 0) ? point.volume : Math.floor(500000 + Math.random() * 1500000),
+        volume:
+          point.volume && point.volume > 0
+            ? point.volume
+            : Math.floor(500000 + Math.random() * 1500000),
       }));
 
-      const normalized = config.interval === 'daily'
-        ? withVolume
-        : aggregateData(withVolume, config.interval === 'weekly' ? 'weekly' : 'monthly');
+      const normalized =
+        config.interval === 'daily'
+          ? withVolume
+          : aggregateData(withVolume, config.interval === 'weekly' ? 'weekly' : 'monthly');
 
       setData(normalized.slice(-targetPoints));
       setLastUpdated(Date.now());
@@ -151,17 +182,28 @@ export const ChartWidget = ({ title, config, onRemove, onEdit, widgetConfig, dra
       const rateLimited = isRateLimitError(err);
       setRateLimited(rateLimited);
       if (rateLimited) {
-        const fetchPoints = config.interval === 'monthly' ? 365 : config.interval === 'weekly' ? 90 : 30;
+        const fetchPoints =
+          config.interval === 'monthly' ? 365 : config.interval === 'weekly' ? 90 : 30;
         const targetPoints = config.interval === 'daily' ? 30 : 12;
-        const fallback = await dataService.getChartData(config.symbol, fetchPoints, 'mock', market, config.interval);
+        const fallback = await dataService.getChartData(
+          config.symbol,
+          fetchPoints,
+          'mock',
+          market,
+          config.interval
+        );
         // Ensure volume exists for fallback data
-        const withVolume = fallback.map(point => ({
+        const withVolume = fallback.map((point) => ({
           ...point,
-          volume: (point.volume && point.volume > 0) ? point.volume : Math.floor(500000 + Math.random() * 1500000),
+          volume:
+            point.volume && point.volume > 0
+              ? point.volume
+              : Math.floor(500000 + Math.random() * 1500000),
         }));
-        const normalized = config.interval === 'daily'
-          ? withVolume
-          : aggregateData(withVolume, config.interval === 'weekly' ? 'weekly' : 'monthly');
+        const normalized =
+          config.interval === 'daily'
+            ? withVolume
+            : aggregateData(withVolume, config.interval === 'weekly' ? 'weekly' : 'monthly');
         setData(normalized.slice(-targetPoints));
         setLastUpdated(Date.now());
       } else {
@@ -175,11 +217,17 @@ export const ChartWidget = ({ title, config, onRemove, onEdit, widgetConfig, dra
   if (loading) return <LoadingCard />;
   if (error && !rateLimited) return <ErrorDisplay message={error} onRetry={loadData} />;
 
-  const isDark = typeof window !== 'undefined' && document.documentElement.classList.contains('dark');
+  const isDark =
+    typeof window !== 'undefined' && document.documentElement.classList.contains('dark');
 
   const lineField = selectedFields.includes('close')
     ? 'close'
-    : (selectedFields.find((f: string) => f !== 'volume') as 'open' | 'high' | 'low' | 'close' | undefined) ?? 'close';
+    : ((selectedFields.find((f: string) => f !== 'volume') as
+        | 'open'
+        | 'high'
+        | 'low'
+        | 'close'
+        | undefined) ?? 'close');
 
   const labels = data.map((d) => {
     const date = new Date(d.timestamp);
@@ -292,11 +340,8 @@ export const ChartWidget = ({ title, config, onRemove, onEdit, widgetConfig, dra
     },
   };
 
-  const timeUnit: 'day' | 'week' | 'month' = config.interval === 'daily'
-    ? 'day'
-    : config.interval === 'weekly'
-      ? 'week'
-      : 'month';
+  const timeUnit: 'day' | 'week' | 'month' =
+    config.interval === 'daily' ? 'day' : config.interval === 'weekly' ? 'week' : 'month';
 
   const candlestickOptions = {
     responsive: true,
@@ -358,23 +403,26 @@ export const ChartWidget = ({ title, config, onRemove, onEdit, widgetConfig, dra
   const latestData = data[data.length - 1];
   const basis = config.changeBasis ?? 'previous';
   const referenceData =
-    basis === 'range'
-      ? data[0]
-      : data.length >= 2
-        ? data[data.length - 2]
-        : undefined;
+    basis === 'range' ? data[0] : data.length >= 2 ? data[data.length - 2] : undefined;
 
-  const priceField = (selectedFields.includes('close') ? 'close' : lineField) as 'open' | 'high' | 'low' | 'close';
+  const priceField = (selectedFields.includes('close') ? 'close' : lineField) as
+    | 'open'
+    | 'high'
+    | 'low'
+    | 'close';
   const latestValue = latestData ? (latestData[priceField] as number) : 0;
   const referenceValue = referenceData ? (referenceData[priceField] as number) : 0;
 
   const priceChange = latestData && referenceData ? latestValue - referenceValue : 0;
-  const priceChangePercent = latestData && referenceData && referenceValue !== 0
-    ? (priceChange / referenceValue) * 100
-    : 0;
+  const priceChangePercent =
+    latestData && referenceData && referenceValue !== 0 ? (priceChange / referenceValue) * 100 : 0;
 
   const lastUpdatedText = lastUpdated
-    ? new Date(lastUpdated).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+    ? new Date(lastUpdated).toLocaleTimeString([], {
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+      })
     : '—';
 
   return (
@@ -383,7 +431,9 @@ export const ChartWidget = ({ title, config, onRemove, onEdit, widgetConfig, dra
         <div className="min-w-0">
           <CardTitle>{title}</CardTitle>
           {widgetConfig?.description && (
-            <p className="mt-0.5 text-sm text-gray-500 dark:text-gray-400">{widgetConfig.description}</p>
+            <p className="mt-0.5 text-sm text-gray-500 dark:text-gray-400">
+              {widgetConfig.description}
+            </p>
           )}
           <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-500 dark:text-gray-400">
             <span>Last updated: {lastUpdatedText}</span>
@@ -396,10 +446,13 @@ export const ChartWidget = ({ title, config, onRemove, onEdit, widgetConfig, dra
               </span>
               <span
                 className={`text-sm font-semibold ${
-                  priceChange >= 0 ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'
+                  priceChange >= 0
+                    ? 'text-green-600 dark:text-green-400'
+                    : 'text-red-600 dark:text-red-400'
                 }`}
               >
-                {priceChange >= 0 ? '+' : ''}{formatCurrency(priceChange, currency)} ({priceChangePercent.toFixed(2)}%)
+                {priceChange >= 0 ? '+' : ''}
+                {formatCurrency(priceChange, currency)} ({priceChangePercent.toFixed(2)}%)
               </span>
             </div>
           )}
@@ -414,8 +467,18 @@ export const ChartWidget = ({ title, config, onRemove, onEdit, widgetConfig, dra
               title="Configure widget"
             >
               <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"
+                />
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
+                />
               </svg>
             </button>
           )}
@@ -425,7 +488,12 @@ export const ChartWidget = ({ title, config, onRemove, onEdit, widgetConfig, dra
             aria-label="Remove widget"
           >
             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M6 18L18 6M6 6l12 12"
+              />
             </svg>
           </button>
         </div>
@@ -449,7 +517,7 @@ export const ChartWidget = ({ title, config, onRemove, onEdit, widgetConfig, dra
             <Line data={lineData} options={lineOptions} />
           </div>
         )}
-        
+
         {latestData && (
           <div className="mt-4 pt-4 border-t border-gray-200 dark:border-gray-700">
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-4">
@@ -489,7 +557,9 @@ export const ChartWidget = ({ title, config, onRemove, onEdit, widgetConfig, dra
                 <div>
                   <div className="text-sm text-gray-500 dark:text-gray-400">Volume</div>
                   <div className="font-semibold text-gray-900 dark:text-white">
-                    {latestData.volume && latestData.volume > 0 ? formatLargeNumber(latestData.volume) : 'N/A'}
+                    {latestData.volume && latestData.volume > 0
+                      ? formatLargeNumber(latestData.volume)
+                      : 'N/A'}
                   </div>
                 </div>
               )}

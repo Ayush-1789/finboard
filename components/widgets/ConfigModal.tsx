@@ -4,7 +4,13 @@ import React, { useState, useEffect } from 'react';
 import { Modal } from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';
 import { Input, Select } from '@/components/ui/Input';
-import type { FinanceCardConfig, TableConfig, WidgetConfig, ChartConfig, ChartInterval } from '@/types/widget';
+import type {
+  FinanceCardConfig,
+  TableConfig,
+  WidgetConfig,
+  ChartConfig,
+  ChartInterval,
+} from '@/types/widget';
 
 interface Field {
   key: string;
@@ -22,7 +28,7 @@ interface ConfigModalProps {
 
 // Define available fields for each widget type
 const WIDGET_FIELDS: Record<string, Field[]> = {
-  'table': [
+  table: [
     { key: 'symbol', label: 'Symbol', type: 'string' },
     { key: 'name', label: 'Company Name', type: 'string' },
     { key: 'price', label: 'Price', type: 'currency' },
@@ -44,7 +50,7 @@ const WIDGET_FIELDS: Record<string, Field[]> = {
     { key: 'high', label: 'High', type: 'currency' },
     { key: 'low', label: 'Low', type: 'currency' },
   ],
-  'chart': [
+  chart: [
     { key: 'open', label: 'Open Price', type: 'currency' },
     { key: 'high', label: 'High Price', type: 'currency' },
     { key: 'low', label: 'Low Price', type: 'currency' },
@@ -67,7 +73,9 @@ export function ConfigModal({ isOpen, onClose, widgetType, config, onSave }: Con
 
   const getActiveFields = () => {
     if (widgetType === 'table' || widgetType === 'finance-card') {
-      const fields = (localConfig.config as TableConfig | FinanceCardConfig | undefined)?.fields as string[] | undefined;
+      const fields = (localConfig.config as TableConfig | FinanceCardConfig | undefined)?.fields as
+        | string[]
+        | undefined;
       return fields && Array.isArray(fields) ? fields : availableFields.map((f) => f.key);
     }
     return (localConfig.visibleFields as string[]) || availableFields.map((f) => f.key);
@@ -77,7 +85,9 @@ export function ConfigModal({ isOpen, onClose, widgetType, config, onSave }: Con
     if (widgetType === 'table' || widgetType === 'finance-card') {
       setLocalConfig({
         ...localConfig,
-        config: { ...(localConfig.config as TableConfig | FinanceCardConfig), fields } as TableConfig | FinanceCardConfig,
+        config: { ...(localConfig.config as TableConfig | FinanceCardConfig), fields } as
+          | TableConfig
+          | FinanceCardConfig,
       });
       return;
     }
@@ -127,11 +137,14 @@ export function ConfigModal({ isOpen, onClose, widgetType, config, onSave }: Con
               Choose the time interval for data aggregation on the chart.
             </p>
             <Select
-              value={((localConfig.config as ChartConfig)?.interval ?? 'daily')}
+              value={(localConfig.config as ChartConfig)?.interval ?? 'daily'}
               onChange={(e) =>
                 setLocalConfig({
                   ...localConfig,
-                  config: { ...(localConfig.config as ChartConfig), interval: e.target.value as ChartInterval } as ChartConfig,
+                  config: {
+                    ...(localConfig.config as ChartConfig),
+                    interval: e.target.value as ChartInterval,
+                  } as ChartConfig,
                 })
               }
               options={[
@@ -145,7 +158,8 @@ export function ConfigModal({ isOpen, onClose, widgetType, config, onSave }: Con
 
         {/* Description */}
         <p className="text-sm text-slate-600 dark:text-slate-400">
-          Select which data fields you want to display in this widget. You can show or hide specific fields to customize the information presented.
+          Select which data fields you want to display in this widget. You can show or hide specific
+          fields to customize the information presented.
         </p>
 
         {/* Quick Actions */}
@@ -181,9 +195,7 @@ export function ConfigModal({ isOpen, onClose, widgetType, config, onSave }: Con
                   className="mt-0.5 h-5 w-5 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
                 />
                 <div className="flex-1 min-w-0">
-                  <div className="font-medium text-slate-900 dark:text-white">
-                    {field.label}
-                  </div>
+                  <div className="font-medium text-slate-900 dark:text-white">{field.label}</div>
                   <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                     Type: {field.type}
                   </div>
@@ -196,9 +208,7 @@ export function ConfigModal({ isOpen, onClose, widgetType, config, onSave }: Con
         {/* Widget-specific options */}
         {widgetType === 'table' && (
           <div className="pt-4 border-t border-slate-200 dark:border-slate-700">
-            <h3 className="font-medium text-slate-900 dark:text-white mb-3">
-              Table Options
-            </h3>
+            <h3 className="font-medium text-slate-900 dark:text-white mb-3">Table Options</h3>
             <div className="space-y-3">
               <label className="flex items-center gap-3">
                 <input
@@ -214,18 +224,22 @@ export function ConfigModal({ isOpen, onClose, widgetType, config, onSave }: Con
               <label className="flex items-center gap-3">
                 <input
                   type="checkbox"
-                  checked={((localConfig.config as TableConfig | undefined)?.searchEnabled ?? true) !== false}
+                  checked={
+                    ((localConfig.config as TableConfig | undefined)?.searchEnabled ?? true) !==
+                    false
+                  }
                   onChange={(e) =>
                     setLocalConfig({
                       ...localConfig,
-                      config: { ...(localConfig.config as TableConfig), searchEnabled: e.target.checked },
+                      config: {
+                        ...(localConfig.config as TableConfig),
+                        searchEnabled: e.target.checked,
+                      },
                     })
                   }
                   className="h-5 w-5 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
                 />
-                <span className="text-sm text-slate-700 dark:text-slate-300">
-                  Enable search
-                </span>
+                <span className="text-sm text-slate-700 dark:text-slate-300">Enable search</span>
               </label>
               <label className="flex items-center gap-3">
                 <input
@@ -245,9 +259,7 @@ export function ConfigModal({ isOpen, onClose, widgetType, config, onSave }: Con
         {widgetType === 'chart' && (
           <div className="pt-4 border-t border-slate-200 dark:border-slate-700 space-y-4">
             <div>
-              <h3 className="font-medium text-slate-900 dark:text-white mb-3">
-                Change % Basis
-              </h3>
+              <h3 className="font-medium text-slate-900 dark:text-white mb-3">Change % Basis</h3>
               <p className="text-xs text-slate-600 dark:text-slate-400 mb-3">
                 Choose how the change and change % displayed above the chart is calculated.
               </p>
@@ -256,11 +268,17 @@ export function ConfigModal({ isOpen, onClose, widgetType, config, onSave }: Con
                   <input
                     type="radio"
                     name="chart-change-basis"
-                    checked={((localConfig.config as ChartConfig)?.changeBasis ?? 'previous') === 'previous'}
+                    checked={
+                      ((localConfig.config as ChartConfig)?.changeBasis ?? 'previous') ===
+                      'previous'
+                    }
                     onChange={() =>
                       setLocalConfig({
                         ...localConfig,
-                        config: { ...(localConfig.config as ChartConfig), changeBasis: 'previous' } as ChartConfig,
+                        config: {
+                          ...(localConfig.config as ChartConfig),
+                          changeBasis: 'previous',
+                        } as ChartConfig,
                       })
                     }
                     className="h-4 w-4 border-slate-300 text-blue-600 focus:ring-blue-500"
@@ -273,11 +291,16 @@ export function ConfigModal({ isOpen, onClose, widgetType, config, onSave }: Con
                   <input
                     type="radio"
                     name="chart-change-basis"
-                    checked={((localConfig.config as ChartConfig)?.changeBasis ?? 'previous') === 'range'}
+                    checked={
+                      ((localConfig.config as ChartConfig)?.changeBasis ?? 'previous') === 'range'
+                    }
                     onChange={() =>
                       setLocalConfig({
                         ...localConfig,
-                        config: { ...(localConfig.config as ChartConfig), changeBasis: 'range' } as ChartConfig,
+                        config: {
+                          ...(localConfig.config as ChartConfig),
+                          changeBasis: 'range',
+                        } as ChartConfig,
                       })
                     }
                     className="h-4 w-4 border-slate-300 text-blue-600 focus:ring-blue-500"
@@ -293,15 +316,16 @@ export function ConfigModal({ isOpen, onClose, widgetType, config, onSave }: Con
 
         {widgetType === 'finance-card' && (
           <div className="pt-4 border-t border-slate-200 dark:border-slate-700">
-            <h3 className="font-medium text-slate-900 dark:text-white mb-3">
-              Card Layout
-            </h3>
+            <h3 className="font-medium text-slate-900 dark:text-white mb-3">Card Layout</h3>
             <Select
-              value={((localConfig.config as FinanceCardConfig | undefined)?.layout ?? 'grid')}
+              value={(localConfig.config as FinanceCardConfig | undefined)?.layout ?? 'grid'}
               onChange={(e) =>
                 setLocalConfig({
                   ...localConfig,
-                  config: { ...(localConfig.config as FinanceCardConfig), layout: e.target.value as 'list' | 'single' | 'grid' },
+                  config: {
+                    ...(localConfig.config as FinanceCardConfig),
+                    layout: e.target.value as 'list' | 'single' | 'grid',
+                  },
                 })
               }
               options={[
@@ -315,9 +339,7 @@ export function ConfigModal({ isOpen, onClose, widgetType, config, onSave }: Con
 
         {/* Market Selection */}
         <div className="pt-4 border-t border-slate-200 dark:border-slate-700">
-          <h3 className="font-medium text-slate-900 dark:text-white mb-2">
-            Market / Data Source
-          </h3>
+          <h3 className="font-medium text-slate-900 dark:text-white mb-2">Market / Data Source</h3>
           <p className="text-xs text-slate-600 dark:text-slate-400 mb-3">
             Choose which market this widget should fetch data from.
           </p>
@@ -349,9 +371,7 @@ export function ConfigModal({ isOpen, onClose, widgetType, config, onSave }: Con
 
         {/* Common widget options */}
         <div className="pt-4 border-t border-slate-200 dark:border-slate-700">
-          <h3 className="font-medium text-slate-900 dark:text-white mb-2">
-            Refresh Interval
-          </h3>
+          <h3 className="font-medium text-slate-900 dark:text-white mb-2">Refresh Interval</h3>
           <p className="text-xs text-slate-600 dark:text-slate-400 mb-3">
             Set how often this widget refreshes its data. Use 0 to turn off auto-refresh.
           </p>
@@ -367,37 +387,61 @@ export function ConfigModal({ isOpen, onClose, widgetType, config, onSave }: Con
                 setLocalConfig({ ...localConfig, refreshInterval: Math.round(seconds * 1000) });
               }}
               className="pr-8"
-              style={{
-                MozAppearance: 'textfield',
-                WebkitAppearance: 'none',
-                appearance: 'textfield',
-              } as React.CSSProperties}
+              style={
+                {
+                  MozAppearance: 'textfield',
+                  WebkitAppearance: 'none',
+                  appearance: 'textfield',
+                } as React.CSSProperties
+              }
             />
             <div className="absolute right-2 top-1/2 -translate-y-1/2 flex flex-col gap-0.5">
               <button
                 type="button"
                 onClick={() => {
-                  const current = Math.round(((localConfig.refreshInterval ?? 60000) / 1000) * 1000) / 1000;
+                  const current =
+                    Math.round(((localConfig.refreshInterval ?? 60000) / 1000) * 1000) / 1000;
                   const newValue = Math.min(86400, current + 1);
                   setLocalConfig({ ...localConfig, refreshInterval: Math.round(newValue * 1000) });
                 }}
                 className="w-5 h-4 flex items-center justify-center rounded hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors"
               >
-                <svg className="w-3 h-3 text-slate-600 dark:text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 15l7-7 7 7" />
+                <svg
+                  className="w-3 h-3 text-slate-600 dark:text-slate-400"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M5 15l7-7 7 7"
+                  />
                 </svg>
               </button>
               <button
                 type="button"
                 onClick={() => {
-                  const current = Math.round(((localConfig.refreshInterval ?? 60000) / 1000) * 1000) / 1000;
+                  const current =
+                    Math.round(((localConfig.refreshInterval ?? 60000) / 1000) * 1000) / 1000;
                   const newValue = Math.max(0, current - 1);
                   setLocalConfig({ ...localConfig, refreshInterval: Math.round(newValue * 1000) });
                 }}
                 className="w-5 h-4 flex items-center justify-center rounded hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors"
               >
-                <svg className="w-3 h-3 text-slate-600 dark:text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                <svg
+                  className="w-3 h-3 text-slate-600 dark:text-slate-400"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M19 9l-7 7-7-7"
+                  />
                 </svg>
               </button>
             </div>

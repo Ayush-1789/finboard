@@ -17,7 +17,7 @@ export const useThemeStore = create<ThemeStore>((set, get) => ({
     const newTheme = get().theme === 'light' ? 'dark' : 'light';
     set({ theme: newTheme });
     storage.set('theme', newTheme);
-    
+
     if (typeof window !== 'undefined') {
       document.documentElement.classList.toggle('dark', newTheme === 'dark');
     }
@@ -26,7 +26,7 @@ export const useThemeStore = create<ThemeStore>((set, get) => ({
   setTheme: (theme) => {
     set({ theme });
     storage.set('theme', theme);
-    
+
     if (typeof window !== 'undefined') {
       document.documentElement.classList.toggle('dark', theme === 'dark');
     }
@@ -34,14 +34,15 @@ export const useThemeStore = create<ThemeStore>((set, get) => ({
 
   loadTheme: () => {
     const savedTheme = storage.get<Theme>('theme');
-    const prefersDark = typeof window !== 'undefined' 
-      ? window.matchMedia('(prefers-color-scheme: dark)').matches 
-      : false;
-    
+    const prefersDark =
+      typeof window !== 'undefined'
+        ? window.matchMedia('(prefers-color-scheme: dark)').matches
+        : false;
+
     const theme = savedTheme || (prefersDark ? 'dark' : 'light');
-    
+
     set({ theme });
-    
+
     if (typeof window !== 'undefined') {
       document.documentElement.classList.toggle('dark', theme === 'dark');
     }

@@ -52,7 +52,7 @@ export const Modal = ({ isOpen, onClose, title, children, size = 'md' }: ModalPr
         )}
         onClick={onClose}
       />
-      
+
       <div
         className={cn(
           'relative bg-white dark:bg-gray-800 rounded-lg shadow-xl w-full mx-4',
@@ -78,7 +78,7 @@ export const Modal = ({ isOpen, onClose, title, children, size = 'md' }: ModalPr
             </svg>
           </button>
         </div>
-        
+
         <div className="px-6 py-4 overflow-y-auto flex-1">{children}</div>
       </div>
     </div>

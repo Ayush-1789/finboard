@@ -1,5 +1,5 @@
-import { Header } from "@/components/dashboard/Header";
-import { Dashboard } from "@/components/dashboard/Dashboard";
+import { Header } from '@/components/dashboard/Header';
+import { Dashboard } from '@/components/dashboard/Dashboard';
 
 export default function Home() {
   return (

@@ -39,9 +39,9 @@ class AlphaVantageService {
     while (this.requestQueue.length > 0) {
       const now = Date.now();
       const timeSinceLastRequest = now - this.lastRequestTime;
-      
+
       if (timeSinceLastRequest < this.MIN_REQUEST_INTERVAL) {
-        await new Promise(resolve => 
+        await new Promise((resolve) =>
           setTimeout(resolve, this.MIN_REQUEST_INTERVAL - timeSinceLastRequest)
         );
       }
@@ -87,7 +87,7 @@ class AlphaVantageService {
       this.assertApiResponse(data);
 
       const quote = (data['Global Quote'] as Record<string, string>) || {};
-      
+
       if (!quote || Object.keys(quote).length === 0) {
         throw new Error('No data available for this symbol');
       }
@@ -127,8 +127,12 @@ class AlphaVantageService {
         volume: parseInt(item.volume),
       });
 
-      const gainers = ((data.top_gainers as Record<string, string>[]) || []).slice(0, 10).map(mapItem);
-      const losers = ((data.top_losers as Record<string, string>[]) || []).slice(0, 10).map(mapItem);
+      const gainers = ((data.top_gainers as Record<string, string>[]) || [])
+        .slice(0, 10)
+        .map(mapItem);
+      const losers = ((data.top_losers as Record<string, string>[]) || [])
+        .slice(0, 10)
+        .map(mapItem);
 
       return { gainers, losers };
     });
@@ -148,20 +152,23 @@ class AlphaVantageService {
 
       this.assertApiResponse(data);
 
-      const timeSeries = (data[`Time Series (${interval})`] as Record<string, Record<string, string>>) || {};
-      
+      const timeSeries =
+        (data[`Time Series (${interval})`] as Record<string, Record<string, string>>) || {};
+
       if (!timeSeries || Object.keys(timeSeries).length === 0) {
         throw new Error('No intraday data available');
       }
 
-      return Object.entries(timeSeries).map(([timestamp, values]) => ({
-        timestamp,
-        open: parseFloat(values['1. open']),
-        high: parseFloat(values['2. high']),
-        low: parseFloat(values['3. low']),
-        close: parseFloat(values['4. close']),
-        volume: parseInt(values['5. volume']),
-      })).reverse();
+      return Object.entries(timeSeries)
+        .map(([timestamp, values]) => ({
+          timestamp,
+          open: parseFloat(values['1. open']),
+          high: parseFloat(values['2. high']),
+          low: parseFloat(values['3. low']),
+          close: parseFloat(values['4. close']),
+          volume: parseInt(values['5. volume']),
+        }))
+        .reverse();
     });
   }
 
@@ -175,34 +182,41 @@ class AlphaVantageService {
 
       this.assertApiResponse(data);
 
-      const timeSeries = (data['Time Series (Daily)'] as Record<string, Record<string, string>>) || {};
-      
+      const timeSeries =
+        (data['Time Series (Daily)'] as Record<string, Record<string, string>>) || {};
+
       if (!timeSeries || Object.keys(timeSeries).length === 0) {
         throw new Error('No daily data available');
       }
 
-      return Object.entries(timeSeries).map(([timestamp, values]) => ({
-        timestamp,
-        open: parseFloat(values['1. open']),
-        high: parseFloat(values['2. high']),
-        low: parseFloat(values['3. low']),
-        close: parseFloat(values['4. close']),
-        volume: parseInt(values['5. volume']),
-      })).reverse();
+      return Object.entries(timeSeries)
+        .map(([timestamp, values]) => ({
+          timestamp,
+          open: parseFloat(values['1. open']),
+          high: parseFloat(values['2. high']),
+          low: parseFloat(values['3. low']),
+          close: parseFloat(values['4. close']),
+          volume: parseInt(values['5. volume']),
+        }))
+        .reverse();
     });
   }
 
   async searchSymbols(query: string): Promise<Array<{ symbol: string; name: string }>> {
     return this.queueRequest(async () => {
-      const data = await this.client.get<Record<string, unknown>>('', {
-        function: 'SYMBOL_SEARCH',
-        keywords: query,
-      }, false);
+      const data = await this.client.get<Record<string, unknown>>(
+        '',
+        {
+          function: 'SYMBOL_SEARCH',
+          keywords: query,
+        },
+        false
+      );
 
       this.assertApiResponse(data);
 
       const matches = (data.bestMatches as Record<string, string>[]) || [];
-      
+
       return matches.map((match) => ({
         symbol: match['1. symbol'],
         name: match['2. name'],

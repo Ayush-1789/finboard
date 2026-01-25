@@ -4,7 +4,6 @@ import type { StockData, ChartDataPoint } from '@/types/api';
 // Calls our server-side proxy route, which injects the x-api-key securely.
 const BASE_URL = '/api/indianapi';
 
-
 const toNumber = (value: unknown): number => {
   if (value === null || value === undefined) return 0;
   if (typeof value === 'number') return value;
@@ -44,7 +43,6 @@ const deriveReadableSymbolFromCompanyName = (companyName: unknown) => {
 };
 
 const pickBestSymbol = (obj: Record<string, unknown>) => {
-
   const preferredCandidates = [
     obj?.ticker,
     obj?.symbol,
@@ -97,24 +95,39 @@ class IndianApiService {
 
   private async searchIndustry(query: string) {
     // Try with `query` param first, then `search` if needed.
-    const first = await this.client.get<Record<string, unknown>>('', { path: '/industry_search', query }, false);
+    const first = await this.client.get<Record<string, unknown>>(
+      '',
+      { path: '/industry_search', query },
+      false
+    );
     const extract = (payload: unknown): Record<string, unknown>[] => {
       if (!payload || typeof payload !== 'object') return [];
       if (Array.isArray(payload)) return payload as Record<string, unknown>[];
       const obj = payload as Record<string, unknown>;
       const data = obj.data || obj.results || obj.stocks || obj.items;
-      return Array.isArray(data) ? data as Record<string, unknown>[] : [];
+      return Array.isArray(data) ? (data as Record<string, unknown>[]) : [];
     };
 
     const firstItems = extract(first);
     if (firstItems.length > 0) return firstItems;
 
-    const second = await this.client.get<Record<string, unknown>>('', { path: '/industry_search', search: query }, false);
+    const second = await this.client.get<Record<string, unknown>>(
+      '',
+      { path: '/industry_search', search: query },
+      false
+    );
     return extract(second);
   }
 
-  async getHistoricalPrice(stock_name: string, period: '1m' | '6m' | '1yr' | '3yr' | '5yr' | '10yr' | 'max' = '1yr') {
-    return this.client.get<Record<string, unknown>>('', { path: '/historical_data', stock_name, period, filter: 'price' }, false);
+  async getHistoricalPrice(
+    stock_name: string,
+    period: '1m' | '6m' | '1yr' | '3yr' | '5yr' | '10yr' | 'max' = '1yr'
+  ) {
+    return this.client.get<Record<string, unknown>>(
+      '',
+      { path: '/historical_data', stock_name, period, filter: 'price' },
+      false
+    );
   }
 
   async getQuote(stockName: string, exchange: 'NSE' | 'BSE' = 'NSE'): Promise<StockData> {
@@ -169,13 +182,20 @@ class IndianApiService {
         try {
           const results = await this.searchIndustry(companyName);
           const normalizedName = companyName.trim().toLowerCase();
-          const best = results.find((r) => {
-            const name = String(r?.company_name || r?.company || r?.companyName || '').trim().toLowerCase();
-            return name === normalizedName;
-          }) || results.find((r) => {
-            const name = String(r?.company_name || r?.company || r?.companyName || '').trim().toLowerCase();
-            return name.includes(normalizedName) || normalizedName.includes(name);
-          }) || results[0];
+          const best =
+            results.find((r) => {
+              const name = String(r?.company_name || r?.company || r?.companyName || '')
+                .trim()
+                .toLowerCase();
+              return name === normalizedName;
+            }) ||
+            results.find((r) => {
+              const name = String(r?.company_name || r?.company || r?.companyName || '')
+                .trim()
+                .toLowerCase();
+              return name.includes(normalizedName) || normalizedName.includes(name);
+            }) ||
+            results[0];
 
           if (best) {
             const fromIndustry = pickBestSymbol(best);
@@ -193,10 +213,19 @@ class IndianApiService {
     const mapItem = async (item: Record<string, unknown>): Promise<StockData> => {
       const price = toNumber(item.price);
       const changePercent = toNumber(item.percent_change);
-      const change = item.net_change !== undefined ? toNumber(item.net_change) : price * (changePercent / 100);
+      const change =
+        item.net_change !== undefined ? toNumber(item.net_change) : price * (changePercent / 100);
 
       let symbolCandidate = pickBestSymbol(item);
-      const nameCandidate = String(item.company_name || item.company || item.companyName || item.ticker || item.symbol || item.ticker_id || '');
+      const nameCandidate = String(
+        item.company_name ||
+          item.company ||
+          item.companyName ||
+          item.ticker ||
+          item.symbol ||
+          item.ticker_id ||
+          ''
+      );
 
       if (shouldResolveSymbol(symbolCandidate) && nameCandidate) {
         symbolCandidate = await resolveSymbolForCompany(nameCandidate, symbolCandidate);
@@ -217,17 +246,20 @@ class IndianApiService {
     };
 
     return {
-      gainers: await Promise.all(gainersRaw.map((item) => mapItem(item as Record<string, unknown>))),
+      gainers: await Promise.all(
+        gainersRaw.map((item) => mapItem(item as Record<string, unknown>))
+      ),
       losers: await Promise.all(losersRaw.map((item) => mapItem(item as Record<string, unknown>))),
     };
   }
 
   async getChartData(stockName: string, points: number = 50): Promise<ChartDataPoint[]> {
     const data = await this.getHistoricalPrice(stockName, '1yr');
-    const datasets = ((data?.datasets as Record<string, unknown>[]) || []);
+    const datasets = (data?.datasets as Record<string, unknown>[]) || [];
 
     // Prefer "Price" dataset
-    const priceDataset = datasets.find((d) => String(d.metric || '').toLowerCase() === 'price') || datasets[0];
+    const priceDataset =
+      datasets.find((d) => String(d.metric || '').toLowerCase() === 'price') || datasets[0];
     const values: unknown[] = (priceDataset?.values as unknown[]) || [];
 
     // values are like: ["2024-06-27", "3934.15"]
