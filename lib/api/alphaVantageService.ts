@@ -6,7 +6,7 @@ const BASE_URL = 'https://www.alphavantage.co/query';
 
 class AlphaVantageService {
   private client: ApiClient;
-  private requestQueue: Array<() => Promise<any>> = [];
+  private requestQueue: Array<() => Promise<void>> = [];
   private isProcessing = false;
   private lastRequestTime = 0;
   private readonly MIN_REQUEST_INTERVAL = 1100; // 1.1 seconds to be safe
@@ -56,17 +56,19 @@ class AlphaVantageService {
     this.isProcessing = false;
   }
 
-  private assertApiResponse(data: any) {
-    if (!data) {
+  private assertApiResponse(data: unknown) {
+    if (!data || typeof data !== 'object') {
       throw new Error('Empty API response');
     }
 
-    if (data['Error Message']) {
-      throw new Error(data['Error Message']);
+    const response = data as Record<string, unknown>;
+
+    if (response['Error Message']) {
+      throw new Error(String(response['Error Message']));
     }
 
-    if (data['Note'] || data['Information']) {
-      const message = data['Note'] || data['Information'];
+    if (response['Note'] || response['Information']) {
+      const message = String(response['Note'] || response['Information']);
       // Alpha Vantage returns Information field for rate limits
       if (message.includes('per second') || message.includes('sparingly')) {
         throw new Error('API_RATE_LIMIT_PER_SECOND');
@@ -77,14 +79,14 @@ class AlphaVantageService {
 
   async getQuote(symbol: string): Promise<StockData> {
     return this.queueRequest(async () => {
-      const data = await this.client.get<any>('', {
+      const data = await this.client.get<Record<string, unknown>>('', {
         function: 'GLOBAL_QUOTE',
         symbol,
       });
 
       this.assertApiResponse(data);
 
-      const quote = data['Global Quote'];
+      const quote = (data['Global Quote'] as Record<string, string>) || {};
       
       if (!quote || Object.keys(quote).length === 0) {
         throw new Error('No data available for this symbol');
@@ -110,29 +112,23 @@ class AlphaVantageService {
     losers: StockData[];
   }> {
     return this.queueRequest(async () => {
-      const data = await this.client.get<any>('', {
+      const data = await this.client.get<Record<string, unknown>>('', {
         function: 'TOP_GAINERS_LOSERS',
       });
 
       this.assertApiResponse(data);
 
-      const gainers = (data.top_gainers || []).slice(0, 10).map((item: any) => ({
+      const mapItem = (item: Record<string, string>) => ({
         symbol: item.ticker,
         name: item.ticker,
         price: parseFloat(item.price),
         change: parseFloat(item.change_amount),
         changePercent: parseFloat(item.change_percentage.replace('%', '')),
         volume: parseInt(item.volume),
-      }));
+      });
 
-      const losers = (data.top_losers || []).slice(0, 10).map((item: any) => ({
-        symbol: item.ticker,
-        name: item.ticker,
-        price: parseFloat(item.price),
-        change: parseFloat(item.change_amount),
-        changePercent: parseFloat(item.change_percentage.replace('%', '')),
-        volume: parseInt(item.volume),
-      }));
+      const gainers = ((data.top_gainers as Record<string, string>[]) || []).slice(0, 10).map(mapItem);
+      const losers = ((data.top_losers as Record<string, string>[]) || []).slice(0, 10).map(mapItem);
 
       return { gainers, losers };
     });
@@ -143,7 +139,7 @@ class AlphaVantageService {
     interval: '1min' | '5min' | '15min' | '30min' | '60min' = '5min'
   ): Promise<ChartDataPoint[]> {
     return this.queueRequest(async () => {
-      const data = await this.client.get<any>('', {
+      const data = await this.client.get<Record<string, unknown>>('', {
         function: 'TIME_SERIES_INTRADAY',
         symbol,
         interval,
@@ -152,13 +148,13 @@ class AlphaVantageService {
 
       this.assertApiResponse(data);
 
-      const timeSeries = data[`Time Series (${interval})`];
+      const timeSeries = (data[`Time Series (${interval})`] as Record<string, Record<string, string>>) || {};
       
-      if (!timeSeries) {
+      if (!timeSeries || Object.keys(timeSeries).length === 0) {
         throw new Error('No intraday data available');
       }
 
-      return Object.entries(timeSeries).map(([timestamp, values]: [string, any]) => ({
+      return Object.entries(timeSeries).map(([timestamp, values]) => ({
         timestamp,
         open: parseFloat(values['1. open']),
         high: parseFloat(values['2. high']),
@@ -171,7 +167,7 @@ class AlphaVantageService {
 
   async getDailyData(symbol: string): Promise<ChartDataPoint[]> {
     return this.queueRequest(async () => {
-      const data = await this.client.get<any>('', {
+      const data = await this.client.get<Record<string, unknown>>('', {
         function: 'TIME_SERIES_DAILY',
         symbol,
         outputsize: 'compact',
@@ -179,13 +175,13 @@ class AlphaVantageService {
 
       this.assertApiResponse(data);
 
-      const timeSeries = data['Time Series (Daily)'];
+      const timeSeries = (data['Time Series (Daily)'] as Record<string, Record<string, string>>) || {};
       
-      if (!timeSeries) {
+      if (!timeSeries || Object.keys(timeSeries).length === 0) {
         throw new Error('No daily data available');
       }
 
-      return Object.entries(timeSeries).map(([timestamp, values]: [string, any]) => ({
+      return Object.entries(timeSeries).map(([timestamp, values]) => ({
         timestamp,
         open: parseFloat(values['1. open']),
         high: parseFloat(values['2. high']),
@@ -198,16 +194,16 @@ class AlphaVantageService {
 
   async searchSymbols(query: string): Promise<Array<{ symbol: string; name: string }>> {
     return this.queueRequest(async () => {
-      const data = await this.client.get<any>('', {
+      const data = await this.client.get<Record<string, unknown>>('', {
         function: 'SYMBOL_SEARCH',
         keywords: query,
       }, false);
 
       this.assertApiResponse(data);
 
-      const matches = data.bestMatches || [];
+      const matches = (data.bestMatches as Record<string, string>[]) || [];
       
-      return matches.map((match: any) => ({
+      return matches.map((match) => ({
         symbol: match['1. symbol'],
         name: match['2. name'],
       }));

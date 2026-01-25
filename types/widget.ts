@@ -46,12 +46,12 @@ export interface ChartConfig {
 }
 
 export interface ApiResponse {
-  data: any;
+  data: unknown;
   timestamp: number;
 }
 
 export interface CachedData {
-  data: any;
+  data: unknown;
   timestamp: number;
   expiresAt: number;
 }

@@ -35,7 +35,7 @@ class ApiClient {
 
   async get<T>(
     endpoint: string,
-    params?: Record<string, any>,
+    params?: Record<string, string | number | boolean>,
     useCache: boolean = true,
     cacheTTL?: number
   ): Promise<T> {

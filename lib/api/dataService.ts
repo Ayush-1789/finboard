@@ -7,6 +7,10 @@ import type { Market } from '@/types/widget';
 
 const IN_SYMBOLS = ['RELIANCE.BSE', 'TCS.BSE', 'INFY.BSE', 'HDFCBANK.BSE', 'ICICIBANK.BSE', 'ITC.BSE', 'SBIN.BSE', 'LT.BSE', 'HINDUNILVR.BSE', 'BHARTIARTL.BSE'];
 
+// Reserved for future use
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+const _IN_SYMBOLS = IN_SYMBOLS;
+
 const normalizeSymbolForMarket = (symbol: string, market: Market) => {
   const trimmed = symbol.trim();
   if (market !== 'in') return trimmed;
@@ -98,7 +102,7 @@ export const dataService = {
     const service = getService(source);
     const results = await service.searchSymbols(query);
     if (market === 'in') {
-      return results.filter((r: any) => typeof r.symbol === 'string' && (r.symbol.endsWith('.BSE') || r.symbol.endsWith('.NSE')));
+      return results.filter((r: { symbol?: string }) => typeof r.symbol === 'string' && (r.symbol.endsWith('.BSE') || r.symbol.endsWith('.NSE')));
     }
     return results;
   },

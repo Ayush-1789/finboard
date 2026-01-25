@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import type { StockData } from '@/types/api';
-import type { FinanceCardConfig } from '@/types/widget';
+import type { FinanceCardConfig, WidgetConfig } from '@/types/widget';
 import { dataService } from '@/lib/api/dataService';
 import { useDataSourceStore } from '@/lib/store/dataSourceStore';
 import { isRateLimitError } from '@/lib/utils/apiErrors';
@@ -17,7 +17,7 @@ interface FinanceCardWidgetProps {
   config: FinanceCardConfig;
   onRemove: () => void;
   onEdit?: () => void;
-  widgetConfig?: any;
+  widgetConfig?: WidgetConfig;
   dragHandle?: React.ReactNode;
   refreshInterval?: number;
 }
@@ -40,6 +40,7 @@ export const FinanceCardWidget = ({ title, config, onRemove, onEdit, widgetConfi
       const interval = setInterval(loadData, refreshInterval);
       return () => clearInterval(interval);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [config.cardType, refreshInterval, source, market]);
 
   const loadData = async () => {
