@@ -180,6 +180,7 @@ export const ChartWidget = ({
       setLastUpdated(Date.now());
     } catch (err) {
       const rateLimited = isRateLimitError(err);
+      console.log('ChartWidget error:', err, 'Rate limited:', rateLimited);
       setRateLimited(rateLimited);
       if (rateLimited) {
         const fetchPoints =

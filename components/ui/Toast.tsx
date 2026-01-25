@@ -94,6 +94,8 @@ export const Toast: React.FC<ToastProps> = ({
 
   return (
     <div
+      role={type === 'error' || type === 'warning' ? 'alert' : 'status'}
+      aria-live={type === 'error' || type === 'warning' ? 'assertive' : 'polite'}
       className={cn(
         'flex items-start gap-3 p-4 rounded-xl border shadow-lg backdrop-blur-sm',
         'animate-in slide-in-from-right-full duration-300',
@@ -110,6 +112,7 @@ export const Toast: React.FC<ToastProps> = ({
       </div>
       <button
         onClick={() => onClose(id)}
+        aria-label={`Close notification: ${title}`}
         className={cn(
           'flex-shrink-0 rounded-lg p-1 hover:bg-black/5 dark:hover:bg-white/5 transition-colors',
           toastTextColors[type]

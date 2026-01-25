@@ -45,8 +45,18 @@ export const dataService = {
     if (source === 'alpha') {
       if (market === 'in') {
         // IndianAPI uses company name / tickerId, not .BSE/.NSE
+        // Detect exchange from suffix and strip it
+        const match = sym.match(/\.(BSE|NSE|BO|NS)$/i);
         const name = sym.replace(/\.(BSE|NSE|BO|NS)$/i, '');
-        return indianApiService.getQuote(name, 'NSE');
+
+        // Map suffix to exchange: BSE/BO -> BSE, NSE/NS -> NSE, default to NSE
+        let exchange: 'NSE' | 'BSE' = 'NSE';
+        if (match) {
+          const suffix = match[1].toUpperCase();
+          exchange = suffix === 'BSE' || suffix === 'BO' ? 'BSE' : 'NSE';
+        }
+
+        return indianApiService.getQuote(name, exchange);
       }
       return (service as typeof alphaVantageService).getQuote(sym);
     }
@@ -108,10 +118,28 @@ export const dataService = {
     const service = getService(source);
     const sym = normalizeSymbolForMarket(symbol, market);
     if (source === 'alpha') {
+      // Alpha services (AlphaVantage and IndianAPI) only provide daily data.
+      // For weekly/monthly intervals, we fetch more daily points and let the
+      // caller (ChartWidget) aggregate them. This ensures consistent behavior.
+
+      if (interval !== 'daily') {
+        // Fetch more daily points to allow proper aggregation
+        // Weekly needs ~7x points, monthly needs ~30x points
+        const multiplier = interval === 'weekly' ? 7 : 30;
+        const dailyPoints = points * multiplier;
+
+        if (market === 'in') {
+          const name = sym.replace(/\.(BSE|NSE|BO|NS)$/i, '');
+          return indianApiService.getChartData(name, dailyPoints);
+        }
+        const daily = await (service as typeof alphaVantageService).getDailyData(sym);
+        return daily.slice(-dailyPoints);
+      }
+
+      // Daily interval - fetch requested points
       if (market === 'in') {
         const name = sym.replace(/\.(BSE|NSE|BO|NS)$/i, '');
-        const series = await indianApiService.getChartData(name, points);
-        return series;
+        return indianApiService.getChartData(name, points);
       }
       const daily = await (service as typeof alphaVantageService).getDailyData(sym);
       return daily.slice(-points);

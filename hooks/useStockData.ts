@@ -49,9 +49,18 @@ export function useStockData(options: UseStockDataOptions = {}): UseStockDataRes
       setRateLimited(isRateLimited);
       if (isRateLimited) {
         // Fallback to mock data on rate limit
-        const fallback = await dataService.getStockList(count, 'mock', market);
-        setData(fallback);
-        setLastUpdated(Date.now());
+        try {
+          const fallback = await dataService.getStockList(count, 'mock', market);
+          setData(fallback);
+          setLastUpdated(Date.now());
+        } catch (fallbackErr) {
+          setRateLimited(false);
+          setError(
+            fallbackErr instanceof Error
+              ? `Mock fallback failed: ${fallbackErr.message}`
+              : 'Failed to load mock data'
+          );
+        }
       } else {
         setError(err instanceof Error ? err.message : 'Failed to load data');
       }
@@ -101,7 +110,11 @@ export function useChartData(options: UseChartDataOptions): UseChartDataResult {
   const [lastUpdated, setLastUpdated] = useState<number | null>(null);
 
   const fetchData = useCallback(async () => {
-    if (!symbol) return;
+    if (!symbol) {
+      setLoading(false);
+      setData([]);
+      return;
+    }
     try {
       setLoading(true);
       setError(null);

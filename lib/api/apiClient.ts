@@ -2,12 +2,45 @@ import axios, { AxiosInstance, AxiosError } from 'axios';
 import type { ApiError } from '@/types/api';
 import { cacheManager } from '@/lib/utils/cache';
 
+/**
+ * Stable JSON stringifier that sorts object keys recursively
+ * to ensure consistent cache keys regardless of key order
+ */
+function stableStringify(obj: unknown): string {
+  if (obj === null || obj === undefined) {
+    return String(obj);
+  }
+
+  if (typeof obj !== 'object') {
+    return JSON.stringify(obj);
+  }
+
+  if (Array.isArray(obj)) {
+    return '[' + obj.map(stableStringify).join(',') + ']';
+  }
+
+  const sortedKeys = Object.keys(obj).sort();
+  const pairs = sortedKeys.map((key) => {
+    const value = (obj as Record<string, unknown>)[key];
+    return JSON.stringify(key) + ':' + stableStringify(value);
+  });
+
+  return '{' + pairs.join(',') + '}';
+}
+
 class ApiClient {
   private client: AxiosInstance;
   private apiKey?: string;
+  private apiKeyInParams: boolean;
 
-  constructor(baseUrl: string, apiKey?: string, timeout: number = 10000) {
+  constructor(
+    baseUrl: string,
+    apiKey?: string,
+    timeout: number = 10000,
+    apiKeyInParams: boolean = false
+  ) {
     this.apiKey = apiKey;
+    this.apiKeyInParams = apiKeyInParams;
     this.client = axios.create({
       baseURL: baseUrl,
       timeout,
@@ -39,7 +72,7 @@ class ApiClient {
     useCache: boolean = true,
     cacheTTL?: number
   ): Promise<T> {
-    const cacheKey = `api_${endpoint}_${JSON.stringify(params)}`;
+    const cacheKey = `api_${endpoint}_${stableStringify(params)}`;
 
     if (useCache && cacheManager.has(cacheKey)) {
       const cached = cacheManager.get<T>(cacheKey);
@@ -47,11 +80,13 @@ class ApiClient {
     }
 
     try {
+      // Add API key to params if configured to do so (e.g., AlphaVantage)
+      const requestParams =
+        this.apiKey && this.apiKeyInParams ? { ...params, apikey: this.apiKey } : params;
+
       const response = await this.client.get<T>(endpoint, {
-        params: {
-          ...params,
-          ...(this.apiKey ? { apikey: this.apiKey } : {}),
-        },
+        params: requestParams,
+        headers: this.apiKey && !this.apiKeyInParams ? { 'X-API-Key': this.apiKey } : undefined,
       });
 
       if (useCache) {

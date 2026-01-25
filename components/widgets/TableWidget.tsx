@@ -225,25 +225,31 @@ export const TableWidget = ({
       const aVal = a[sortField];
       const bVal = b[sortField];
 
-      if (aVal === undefined || bVal === undefined) return 0;
+      // Push undefined/null values to the end consistently
+      if (aVal == null && bVal == null) return 0;
+      if (aVal == null) return 1;
+      if (bVal == null) return -1;
 
       if (typeof aVal === 'string' && typeof bVal === 'string') {
         return sortDirection === 'asc' ? aVal.localeCompare(bVal) : bVal.localeCompare(aVal);
       }
 
-      return sortDirection === 'asc'
-        ? (aVal as number) - (bVal as number)
-        : (bVal as number) - (aVal as number);
+      const aNum = Number(aVal);
+      const bNum = Number(bVal);
+      if (isNaN(aNum) || isNaN(bNum)) return 0;
+      return sortDirection === 'asc' ? aNum - bNum : bNum - aNum;
     });
   }, [filteredData, sortField, sortDirection]);
 
+  const itemsPerPage = config.itemsPerPage || 10; // fallback to sensible default
+
   const paginatedData = useMemo(() => {
     if (!isPaginationEnabled) return sortedData;
-    const startIndex = (currentPage - 1) * config.itemsPerPage;
-    return sortedData.slice(startIndex, startIndex + config.itemsPerPage);
-  }, [sortedData, currentPage, config.itemsPerPage, isPaginationEnabled]);
+    const startIndex = (currentPage - 1) * itemsPerPage;
+    return sortedData.slice(startIndex, startIndex + itemsPerPage);
+  }, [sortedData, currentPage, itemsPerPage, isPaginationEnabled]);
 
-  const totalPages = isPaginationEnabled ? Math.ceil(sortedData.length / config.itemsPerPage) : 1;
+  const totalPages = isPaginationEnabled ? Math.ceil(sortedData.length / itemsPerPage) : 1;
 
   const handleSort = (field: keyof StockData) => {
     if (!isSortable) return;
@@ -374,7 +380,14 @@ export const TableWidget = ({
                 value={filterOperator}
                 onChange={(e) =>
                   setFilterOperator(
-                    e.target.value as 'contains' | 'equals' | 'startsWith' | 'endsWith' | 'eq' | 'lt' | 'gt'
+                    e.target.value as
+                      | 'contains'
+                      | 'equals'
+                      | 'startsWith'
+                      | 'endsWith'
+                      | 'eq'
+                      | 'lt'
+                      | 'gt'
                   )
                 }
                 options={getOperatorsForField(filterField)}

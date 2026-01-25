@@ -36,6 +36,7 @@ export const Button = ({
 
   return (
     <button
+      type="button"
       className={cn(baseStyles, variantStyles[variant], sizeStyles[size], className)}
       {...props}
     >

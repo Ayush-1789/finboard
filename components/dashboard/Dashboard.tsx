@@ -192,6 +192,7 @@ export const Dashboard = () => {
     if (over && active.id !== over.id) {
       const oldIndex = safeWidgets.findIndex((w) => w.id === active.id);
       const newIndex = safeWidgets.findIndex((w) => w.id === over.id);
+      if (oldIndex === -1 || newIndex === -1) return;
       const newWidgets = arrayMove(safeWidgets, oldIndex, newIndex);
       reorderWidgets(newWidgets);
     }
@@ -411,6 +412,9 @@ export const Dashboard = () => {
   const handleLoadSample = async () => {
     try {
       const response = await fetch('/sample-config.json');
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}`);
+      }
       const sampleConfig = await response.json();
       setImportText(JSON.stringify(sampleConfig, null, 2));
       toast.info('Sample loaded', 'You can now review and import the sample configuration');
@@ -526,6 +530,7 @@ export const Dashboard = () => {
             >
               <div className="space-y-6">
                 {safeWidgets
+                  .slice()
                   .sort((a, b) => a.position - b.position)
                   .map((widget) => (
                     <SortableWidget
