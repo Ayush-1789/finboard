@@ -356,6 +356,16 @@ export const Dashboard = () => {
     }
   };
 
+  const handleLoadSample = async () => {
+    try {
+      const response = await fetch('/sample-config.json');
+      const sampleConfig = await response.json();
+      setImportText(JSON.stringify(sampleConfig, null, 2));
+    } catch (error) {
+      alert('Failed to load sample configuration');
+    }
+  };
+
   return (
     <div className="min-h-screen bg-transparent">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
@@ -476,26 +486,34 @@ export const Dashboard = () => {
       {showImportModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center">
           <div
-            className="absolute inset-0 bg-black bg-opacity-50 backdrop-blur-sm"
+            className="absolute inset-0 bg-black/30 backdrop-blur-md"
             onClick={() => setShowImportModal(false)}
           />
           <div className="relative bg-white dark:bg-gray-800 rounded-lg shadow-xl max-w-lg w-full mx-4 p-6">
             <h2 className="text-xl font-semibold text-gray-900 dark:text-white mb-4">
               Import Configuration
             </h2>
+            <p className="text-sm text-gray-600 dark:text-gray-400 mb-3">
+              Paste your exported configuration JSON or load a sample to get started.
+            </p>
             <textarea
               className="w-full h-64 px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-700 dark:text-white font-mono text-sm"
               placeholder="Paste your configuration JSON here..."
               value={importText}
               onChange={(e) => setImportText(e.target.value)}
             />
-            <div className="flex justify-end space-x-3 mt-4">
-              <Button variant="secondary" onClick={() => setShowImportModal(false)}>
-                Cancel
+            <div className="flex justify-between items-center mt-4">
+              <Button variant="secondary" size="sm" onClick={handleLoadSample}>
+                Load Sample
               </Button>
-              <Button variant="primary" onClick={handleImport}>
-                Import
-              </Button>
+              <div className="flex gap-3">
+                <Button variant="secondary" onClick={() => setShowImportModal(false)}>
+                  Cancel
+                </Button>
+                <Button variant="primary" onClick={handleImport}>
+                  Import
+                </Button>
+              </div>
             </div>
           </div>
         </div>

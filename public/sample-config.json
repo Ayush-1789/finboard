@@ -1,0 +1,81 @@
+[
+  {
+    "id": "1737849600000-abc123def",
+    "type": "table",
+    "title": "India Market Movers",
+    "position": 0,
+    "market": "in",
+    "refreshInterval": 60000,
+    "sortable": true,
+    "searchEnabled": true,
+    "pagination": true,
+    "config": {
+      "fields": ["symbol", "name", "price", "change", "changePercent", "volume"],
+      "searchEnabled": true,
+      "filterEnabled": true,
+      "itemsPerPage": 10
+    }
+  },
+  {
+    "id": "1737849600001-xyz789ghi",
+    "type": "finance-card",
+    "title": "Top Gainers",
+    "position": 1,
+    "market": "in",
+    "refreshInterval": 60000,
+    "config": {
+      "cardType": "gainers",
+      "fields": ["symbol", "price", "change", "changePercent"],
+      "layout": "grid"
+    }
+  },
+  {
+    "id": "1737849600002-mno456pqr",
+    "type": "chart",
+    "title": "RELIANCE Price Chart",
+    "position": 2,
+    "market": "in",
+    "refreshInterval": 300000,
+    "visibleFields": ["open", "high", "low", "close", "volume"],
+    "config": {
+      "chartType": "line",
+      "interval": "daily",
+      "symbol": "RELIANCE",
+      "period": 60,
+      "changeBasis": "previous"
+    }
+  },
+  {
+    "id": "1737849600003-stu123vwx",
+    "type": "table",
+    "title": "US Tech Stocks",
+    "position": 3,
+    "market": "us",
+    "refreshInterval": 60000,
+    "sortable": true,
+    "searchEnabled": true,
+    "pagination": true,
+    "config": {
+      "fields": ["symbol", "name", "price", "change", "changePercent"],
+      "searchEnabled": true,
+      "filterEnabled": true,
+      "itemsPerPage": 8
+    }
+  },
+  {
+    "id": "1737849600004-yza456bcd",
+    "type": "chart",
+    "title": "AAPL Weekly Trend",
+    "position": 4,
+    "market": "us",
+    "refreshInterval": 300000,
+    "visibleFields": ["close", "volume"],
+    "config": {
+      "chartType": "line",
+      "interval": "weekly",
+      "symbol": "AAPL",
+      "period": 52,
+      "changeBasis": "range"
+    }
+  }
+]
