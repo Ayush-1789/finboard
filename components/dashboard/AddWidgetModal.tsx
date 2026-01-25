@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { useWidgetStore } from '@/lib/store/widgetStore';
 import type {
   WidgetType,

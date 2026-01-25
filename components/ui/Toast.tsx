@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect } from 'react';
+import { useEffect } from 'react';
 import { cn } from '@/lib/utils/helpers';
 
 export type ToastType = 'success' | 'error' | 'warning' | 'info';
