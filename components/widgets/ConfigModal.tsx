@@ -355,17 +355,53 @@ export function ConfigModal({ isOpen, onClose, widgetType, config, onSave }: Con
           <p className="text-xs text-slate-600 dark:text-slate-400 mb-3">
             Set how often this widget refreshes its data. Use 0 to turn off auto-refresh.
           </p>
-          <Input
-            type="number"
-            min={0}
-            max={86400}
-            value={Math.round(((localConfig.refreshInterval ?? 60000) / 1000) * 1000) / 1000}
-            onChange={(e) => {
-              const raw = Number(e.target.value);
-              const seconds = Number.isFinite(raw) ? Math.max(0, Math.min(86400, raw)) : 0;
-              setLocalConfig({ ...localConfig, refreshInterval: Math.round(seconds * 1000) });
-            }}
-          />
+          <div className="relative">
+            <Input
+              type="number"
+              min={0}
+              max={86400}
+              value={Math.round(((localConfig.refreshInterval ?? 60000) / 1000) * 1000) / 1000}
+              onChange={(e) => {
+                const raw = Number(e.target.value);
+                const seconds = Number.isFinite(raw) ? Math.max(0, Math.min(86400, raw)) : 0;
+                setLocalConfig({ ...localConfig, refreshInterval: Math.round(seconds * 1000) });
+              }}
+              className="pr-8"
+              style={{
+                MozAppearance: 'textfield',
+                WebkitAppearance: 'none',
+                appearance: 'textfield',
+              } as React.CSSProperties}
+            />
+            <div className="absolute right-2 top-1/2 -translate-y-1/2 flex flex-col gap-0.5">
+              <button
+                type="button"
+                onClick={() => {
+                  const current = Math.round(((localConfig.refreshInterval ?? 60000) / 1000) * 1000) / 1000;
+                  const newValue = Math.min(86400, current + 1);
+                  setLocalConfig({ ...localConfig, refreshInterval: Math.round(newValue * 1000) });
+                }}
+                className="w-5 h-4 flex items-center justify-center rounded hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors"
+              >
+                <svg className="w-3 h-3 text-slate-600 dark:text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 15l7-7 7 7" />
+                </svg>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const current = Math.round(((localConfig.refreshInterval ?? 60000) / 1000) * 1000) / 1000;
+                  const newValue = Math.max(0, current - 1);
+                  setLocalConfig({ ...localConfig, refreshInterval: Math.round(newValue * 1000) });
+                }}
+                className="w-5 h-4 flex items-center justify-center rounded hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors"
+              >
+                <svg className="w-3 h-3 text-slate-600 dark:text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                </svg>
+              </button>
+            </div>
+          </div>
           <p className="mt-2 text-xs text-slate-600 dark:text-slate-400">
             Seconds (0..86400). Example: 60 = 1 minute.
           </p>

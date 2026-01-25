@@ -11,6 +11,8 @@ export const Input = ({ className, ...props }: InputProps) => {
       className={cn(
         'w-full px-4 py-2.5 rounded-xl bg-white/90 text-slate-900 placeholder-slate-400 ring-1 ring-inset ring-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-0 transition-colors duration-200 ease-out',
         'dark:bg-slate-900/80 dark:text-slate-100 dark:placeholder-slate-500 dark:ring-white/10',
+        // Hide number input spinners
+        '[appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none',
         className
       )}
       {...props}
