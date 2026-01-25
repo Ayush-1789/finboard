@@ -1,6 +1,7 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
+import { useWebSocketSubscription } from '@/hooks/useWebSocket';
 import {
   Chart as ChartJS,
   CategoryScale,
@@ -74,8 +75,76 @@ export const ChartWidget = ({
   const [data, setData] = useState<ChartDataPoint[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [rateLimited, setRateLimited] = useState(false);
   const [lastUpdated, setLastUpdated] = useState<number | null>(null);
+  
+  // WebSocket real-time updates
+  const useRealtime = refreshInterval > 0;
+  const wsSymbol = market === 'in' ? `${config.symbol}.BSE` : config.symbol;
+  const { data: realtimeData, lastUpdate } = useWebSocketSubscription<{
+    symbol: string;
+    price: number;
+    open: number;
+    high: number;
+    low: number;
+    close: number;
+    volume?: number;
+    timestamp: number;
+  }>(useRealtime ? wsSymbol : null, useRealtime);
+
+  // Update chart data when real-time data arrives
+  useEffect(() => {
+    if (!realtimeData || !lastUpdate) return;
+
+    setData((prevData) => {
+      const newPoint: ChartDataPoint = {
+        timestamp: new Date(realtimeData.timestamp).toISOString(),
+        open: realtimeData.open,
+        high: realtimeData.high,
+        low: realtimeData.low,
+        close: realtimeData.close,
+        volume: realtimeData.volume,
+      };
+
+      // Check if we should update the last point or add a new one
+      const lastPoint = prevData[prevData.length - 1];
+      if (lastPoint) {
+        const lastDate = new Date(lastPoint.timestamp);
+        const newDate = new Date(newPoint.timestamp);
+        
+        // Same day for daily, same week for weekly, same month for monthly
+        const isSameInterval = (() => {
+          if (config.interval === 'daily') {
+            return lastDate.toDateString() === newDate.toDateString();
+          } else if (config.interval === 'weekly') {
+            const weekDiff = Math.floor((newDate.getTime() - lastDate.getTime()) / (7 * 24 * 60 * 60 * 1000));
+            return weekDiff === 0;
+          } else {
+            return lastDate.getMonth() === newDate.getMonth() && lastDate.getFullYear() === newDate.getFullYear();
+          }
+        })();
+
+        if (isSameInterval) {
+          // Update existing point
+          const updated = [...prevData];
+          updated[updated.length - 1] = {
+            ...lastPoint,
+            high: Math.max(lastPoint.high, newPoint.high),
+            low: Math.min(lastPoint.low, newPoint.low),
+            close: newPoint.close,
+            volume: (lastPoint.volume || 0) + (newPoint.volume || 0),
+          };
+          return updated;
+        }
+      }
+
+      // Add new point and maintain target length
+      const targetPoints = config.interval === 'daily' ? 30 : 12;
+      const updated = [...prevData, newPoint];
+      return updated.slice(-targetPoints);
+    });
+
+    setLastUpdated(lastUpdate);
+  }, [realtimeData, lastUpdate, config.interval]);
 
   const getWeekKey = (date: Date) => {
     const d = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
@@ -135,21 +204,10 @@ export const ChartWidget = ({
     );
   };
 
-  useEffect(() => {
-    loadData();
-
-    if (refreshInterval > 0) {
-      const interval = setInterval(loadData, refreshInterval);
-      return () => clearInterval(interval);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [config.symbol, config.interval, refreshInterval, source, market]);
-
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
     try {
       setLoading(true);
       setError(null);
-      setRateLimited(false);
 
       const fetchPoints =
         config.interval === 'monthly' ? 365 : config.interval === 'weekly' ? 90 : 30;
@@ -162,7 +220,7 @@ export const ChartWidget = ({
         config.interval
       );
 
-      // Ensure volume exists for all data points (some APIs don't provide volume)
+      // Ensure volume exists for all data points
       const withVolume = chartData.map((point) => ({
         ...point,
         volume:
@@ -179,44 +237,18 @@ export const ChartWidget = ({
       setData(normalized.slice(-targetPoints));
       setLastUpdated(Date.now());
     } catch (err) {
-      const rateLimited = isRateLimitError(err);
-      console.log('ChartWidget error:', err, 'Rate limited:', rateLimited);
-      setRateLimited(rateLimited);
-      if (rateLimited) {
-        const fetchPoints =
-          config.interval === 'monthly' ? 365 : config.interval === 'weekly' ? 90 : 30;
-        const targetPoints = config.interval === 'daily' ? 30 : 12;
-        const fallback = await dataService.getChartData(
-          config.symbol,
-          fetchPoints,
-          'mock',
-          market,
-          config.interval
-        );
-        // Ensure volume exists for fallback data
-        const withVolume = fallback.map((point) => ({
-          ...point,
-          volume:
-            point.volume && point.volume > 0
-              ? point.volume
-              : Math.floor(500000 + Math.random() * 1500000),
-        }));
-        const normalized =
-          config.interval === 'daily'
-            ? withVolume
-            : aggregateData(withVolume, config.interval === 'weekly' ? 'weekly' : 'monthly');
-        setData(normalized.slice(-targetPoints));
-        setLastUpdated(Date.now());
-      } else {
-        setError(err instanceof Error ? err.message : 'Failed to load chart data');
-      }
+      setError(err instanceof Error ? err.message : 'Failed to load chart data');
     } finally {
       setLoading(false);
     }
-  };
+  }, [config.symbol, config.interval, source, market]);
+
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
 
   if (loading) return <LoadingCard />;
-  if (error && !rateLimited) return <ErrorDisplay message={error} onRetry={loadData} />;
+  if (error) return <ErrorDisplay message={error} onRetry={loadData} />;
 
   const isDark =
     typeof window !== 'undefined' && document.documentElement.classList.contains('dark');
@@ -501,14 +533,6 @@ export const ChartWidget = ({
       </CardHeader>
 
       <CardContent>
-        {rateLimited && (
-          <Notice
-            tone="info"
-            title="Using demo data"
-            description="API rate limit reached. Showing demo data instead. Your real data will load on the next refresh."
-            className="mb-4"
-          />
-        )}
         {config.chartType === 'candlestick' ? (
           <div style={{ height: '300px' }}>
             <Chart type="candlestick" data={candlestickData} options={candlestickOptions} />

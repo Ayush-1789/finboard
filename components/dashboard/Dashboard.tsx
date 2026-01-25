@@ -27,6 +27,7 @@ import { ConfigModal } from '../widgets/ConfigModal';
 import { WidgetSkeleton } from '../ui/Loading';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { toast } from '@/lib/utils/toast';
+import { WebSocketStatus } from '../ui/WebSocketStatus';
 
 const TableWidget = dynamic(
   () => import('../widgets/TableWidget').then((mod) => ({ default: mod.TableWidget })),
@@ -438,6 +439,7 @@ export const Dashboard = () => {
             </div>
 
             <div className="flex flex-wrap items-center gap-3">
+              <WebSocketStatus />
               <Button variant="secondary" size="sm" onClick={handleExport}>
                 Export
               </Button>

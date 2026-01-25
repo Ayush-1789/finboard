@@ -1,0 +1,19 @@
+{
+  "name": "finboard-websocket-server",
+  "version": "1.0.0",
+  "description": "WebSocket server for FinBoard real-time stock data",
+  "main": "websocket-server.js",
+  "scripts": {
+    "start": "node websocket-server.js",
+    "dev": "node websocket-server.js"
+  },
+  "keywords": ["websocket", "stock", "real-time", "finance"],
+  "author": "",
+  "license": "MIT",
+  "dependencies": {
+    "ws": "^8.18.0"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

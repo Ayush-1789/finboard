@@ -1,6 +1,7 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useWebSocketMultiSubscription } from '@/hooks/useWebSocket';
 import type { StockData } from '@/types/api';
 import type { FinanceCardConfig, WidgetConfig } from '@/types/widget';
 import { dataService } from '@/lib/api/dataService';
@@ -40,24 +41,34 @@ export const FinanceCardWidget = ({
   const [data, setData] = useState<StockData[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [rateLimited, setRateLimited] = useState(false);
   const [lastUpdated, setLastUpdated] = useState<number | null>(null);
 
+  // WebSocket real-time updates
+  const useRealtime = refreshInterval > 0;
+  const symbols = useMemo(() => data.map(stock => stock.symbol), [data]);
+  const { dataMap: realtimeDataMap, lastUpdate } = useWebSocketMultiSubscription<StockData>(
+    useRealtime ? symbols : [],
+    useRealtime && symbols.length > 0
+  );
+
+  // Update card data when real-time data arrives
   useEffect(() => {
-    loadData();
+    if (!lastUpdate || realtimeDataMap.size === 0) return;
 
-    if (refreshInterval > 0) {
-      const interval = setInterval(loadData, refreshInterval);
-      return () => clearInterval(interval);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [config.cardType, refreshInterval, source, market]);
+    setData((prevData) => {
+      return prevData.map((stock) => {
+        const realtimeData = realtimeDataMap.get(stock.symbol);
+        return realtimeData ? { ...stock, ...realtimeData } : stock;
+      });
+    });
 
-  const loadData = async () => {
+    setLastUpdated(lastUpdate);
+  }, [realtimeDataMap, lastUpdate]);
+
+  const loadData = useCallback(async () => {
     try {
       setLoading(true);
       setError(null);
-      setRateLimited(false);
 
       let stocks: StockData[];
 
@@ -81,39 +92,15 @@ export const FinanceCardWidget = ({
       setData(stocks);
       setLastUpdated(Date.now());
     } catch (err) {
-      const isRateLimited = isRateLimitError(err);
-      setRateLimited(isRateLimited);
-      if (rateLimited) {
-        try {
-          let fallback: StockData[];
-          switch (config.cardType) {
-            case 'gainers':
-              fallback = await dataService.getTopGainers('mock', market);
-              break;
-            case 'watchlist':
-              fallback = await dataService.getStockList(5, 'mock', market);
-              break;
-            case 'performance':
-              fallback = await dataService.getTopGainers('mock', market);
-              break;
-            case 'financial':
-              fallback = await dataService.getStockList(3, 'mock', market);
-              break;
-            default:
-              fallback = await dataService.getStockList(5, 'mock', market);
-          }
-          setData(fallback);
-          setLastUpdated(Date.now());
-        } catch {
-          setError('Failed to load demo data');
-        }
-      } else {
-        setError(err instanceof Error ? err.message : 'Failed to load data');
-      }
+      setError(err instanceof Error ? err.message : 'Failed to load data');
     } finally {
       setLoading(false);
     }
-  };
+  }, [config.cardType, source, market]);
+
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
 
   const lastUpdatedText = lastUpdated
     ? new Date(lastUpdated).toLocaleTimeString([], {
@@ -124,7 +111,7 @@ export const FinanceCardWidget = ({
     : '—';
 
   if (loading) return <LoadingCard />;
-  if (error && !rateLimited) return <ErrorDisplay message={error} onRetry={loadData} />;
+  if (error) return <ErrorDisplay message={error} onRetry={loadData} />;
 
   const renderStockCard = (stock: StockData, index: number) => (
     <div
@@ -260,14 +247,6 @@ export const FinanceCardWidget = ({
       </CardHeader>
 
       <CardContent>
-        {rateLimited && (
-          <Notice
-            tone="info"
-            title="Using demo data"
-            description="API rate limit reached. Showing demo data instead. Your real data will load on the next refresh."
-            className="mb-4"
-          />
-        )}
         {config.layout === 'single' && data.length > 0 && (
           <div className="p-6 bg-gradient-to-br from-blue-500 to-purple-600 rounded-lg text-white">
             <div className="flex items-start justify-between mb-4">
