@@ -25,6 +25,7 @@ import { Button } from '../ui/Button';
 import { AddWidgetModal } from './AddWidgetModal';
 import { ConfigModal } from '../widgets/ConfigModal';
 import { WidgetSkeleton } from '../ui/Loading';
+import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { toast } from '@/lib/utils/toast';
 
 const TableWidget = dynamic(
@@ -151,6 +152,13 @@ export const Dashboard = () => {
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [showImportModal, setShowImportModal] = useState(false);
   const [importText, setImportText] = useState('');
+  const [confirmDialog, setConfirmDialog] = useState<{
+    isOpen: boolean;
+    templateId: string | null;
+  }>({
+    isOpen: false,
+    templateId: null,
+  });
   const [configModalState, setConfigModalState] = useState<{
     isOpen: boolean;
     widgetId: string | null;
@@ -360,16 +368,29 @@ export const Dashboard = () => {
   ];
 
   const handleApplyTemplate = (templateId: string) => {
+    if (widgets.length > 0) {
+      setConfirmDialog({ isOpen: true, templateId });
+    } else {
+      applyTemplateById(templateId);
+    }
+  };
+
+  const applyTemplateById = (templateId: string) => {
     const template = dashboardTemplates.find((item) => item.id === templateId);
     if (!template) return;
-    if (widgets.length > 0) {
-      const confirmReplace = window.confirm(
-        'Apply this template? It will replace your current widgets.'
-      );
-      if (!confirmReplace) return;
-    }
     applyTemplate(template.widgets as WidgetConfig[]);
     toast.success('Template applied', `${template.name} has been loaded successfully`);
+  };
+
+  const handleConfirmTemplate = () => {
+    if (confirmDialog.templateId) {
+      applyTemplateById(confirmDialog.templateId);
+    }
+    setConfirmDialog({ isOpen: false, templateId: null });
+  };
+
+  const handleCancelTemplate = () => {
+    setConfirmDialog({ isOpen: false, templateId: null });
   };
 
   const handleImport = () => {
@@ -531,6 +552,17 @@ export const Dashboard = () => {
       )}
 
       <AddWidgetModal isOpen={isAddModalOpen} onClose={() => setIsAddModalOpen(false)} />
+
+      <ConfirmDialog
+        isOpen={confirmDialog.isOpen}
+        title="Apply Template?"
+        message="This will replace all your current widgets with the template. This action cannot be undone."
+        confirmText="Apply Template"
+        cancelText="Cancel"
+        onConfirm={handleConfirmTemplate}
+        onCancel={handleCancelTemplate}
+        type="warning"
+      />
 
       {showImportModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center">
