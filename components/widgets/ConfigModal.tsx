@@ -1,9 +1,11 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { Modal } from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';
 import { Input, Select } from '@/components/ui/Input';
+import { dataService } from '@/lib/api/dataService';
+import { useDataSourceStore } from '@/lib/store/dataSourceStore';
 import type {
   FinanceCardConfig,
   TableConfig,
@@ -62,15 +64,129 @@ const WIDGET_FIELDS: Record<string, Field[]> = {
 
 export function ConfigModal({ isOpen, onClose, widgetType, config, onSave }: ConfigModalProps) {
   const [localConfig, setLocalConfig] = useState<WidgetConfig>(config);
+  const [viewMode, setViewMode] = useState<'grid' | 'json'>('grid');
+  const [sampleData, setSampleData] = useState<Record<string, unknown> | null>(null);
+  const [loadingData, setLoadingData] = useState(false);
+  const [expandedNodes, setExpandedNodes] = useState<Set<string>>(new Set(['root']));
+  const source = useDataSourceStore((state) => state.source);
   const availableFields = WIDGET_FIELDS[widgetType] || [];
 
   // Reset local config when modal opens
   useEffect(() => {
     if (isOpen) {
       setLocalConfig(config);
+      setViewMode('grid');
+      if (!sampleData) {
+        loadSampleData();
+      }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen]); // Intentionally only depend on isOpen
+
+  const loadSampleData = async () => {
+    setLoadingData(true);
+    try {
+      let data: unknown;
+      const market = localConfig.market || 'us';
+      
+      if (widgetType === 'table' || widgetType === 'finance-card') {
+        const stocks = await dataService.getStockList(1, source, market);
+        data = stocks[0] || {};
+      } else if (widgetType === 'chart') {
+        const chartData = await dataService.getChartData('AAPL', 1, source, market);
+        data = chartData[0] || {};
+      }
+
+      setSampleData(data as Record<string, unknown>);
+    } catch (error) {
+      console.error('Failed to load sample data:', error);
+      // Silently fail - user can still use grid view
+    } finally {
+      setLoadingData(false);
+    }
+  };
+
+  const toggleNode = (path: string) => {
+    const newExpanded = new Set(expandedNodes);
+    if (newExpanded.has(path)) {
+      newExpanded.delete(path);
+    } else {
+      newExpanded.add(path);
+    }
+    setExpandedNodes(newExpanded);
+  };
+
+  const renderValue = (value: unknown): string => {
+    if (value === null) return 'null';
+    if (value === undefined) return 'undefined';
+    if (typeof value === 'string') return `"${value}"`;
+    if (typeof value === 'number') return value.toString();
+    if (typeof value === 'boolean') return value.toString();
+    if (Array.isArray(value)) return `Array(${value.length})`;
+    if (typeof value === 'object') return 'Object';
+    return String(value);
+  };
+
+  const renderJsonTree = (
+    obj: Record<string, unknown>,
+    path: string = 'root',
+    level: number = 0
+  ) => {
+    return Object.entries(obj).map(([key, value]) => {
+      const currentPath = `${path}.${key}`;
+      const isObject = value !== null && typeof value === 'object' && !Array.isArray(value);
+      const isExpanded = expandedNodes.has(currentPath);
+      const isPrimitive = !isObject && !Array.isArray(value);
+      const isSelected = getActiveFields().includes(key);
+      const isAvailable = availableFields.some(f => f.key === key);
+
+      return (
+        <div key={currentPath} style={{ marginLeft: `${level * 16}px` }}>
+          <div className="flex items-center py-1.5 hover:bg-slate-50 dark:hover:bg-slate-800/50 rounded px-2 group">
+            {isObject && (
+              <button
+                onClick={() => toggleNode(currentPath)}
+                className="mr-2 text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 w-4 h-4 flex items-center justify-center"
+              >
+                {isExpanded ? '▼' : '▶'}
+              </button>
+            )}
+            
+            {!isObject && !Array.isArray(value) && (
+              <div className="mr-2 w-4 h-4 flex items-center justify-center">
+                {isAvailable && (
+                  <input
+                    type="checkbox"
+                    checked={isSelected}
+                    onChange={() => handleToggleField(key)}
+                    className="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                  />
+                )}
+              </div>
+            )}
+
+            <span className="font-mono text-sm flex-1 min-w-0">
+              <span className="text-blue-600 dark:text-blue-400 font-semibold">{key}</span>
+              <span className="text-slate-500 mx-1.5">:</span>
+              <span className="text-slate-700 dark:text-slate-300">{renderValue(value)}</span>
+            </span>
+
+            {isPrimitive && (
+              <span className="ml-2 text-xs px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-400 opacity-0 group-hover:opacity-100 transition-opacity">
+                {typeof value}
+              </span>
+            )}
+          </div>
+
+          {isObject && isExpanded && (
+            <div>
+              {renderJsonTree(value as Record<string, unknown>, currentPath, level + 1)}
+            </div>
+          )}
+        </div>
+      );
+    });
+  };
 
   const getActiveFields = () => {
     if (widgetType === 'table' || widgetType === 'finance-card') {
@@ -159,13 +275,29 @@ export function ConfigModal({ isOpen, onClose, widgetType, config, onSave }: Con
         )}
 
         {/* Description */}
-        <p className="text-sm text-slate-600 dark:text-slate-400">
-          Select which data fields you want to display in this widget. You can show or hide specific
-          fields to customize the information presented.
-        </p>
+        <div className="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg p-3">
+          <p className="text-sm text-blue-800 dark:text-blue-200">
+            <strong>Field Selection:</strong> Choose which data fields to display in your widget. Switch between Grid View and JSON View to see the data structure.
+          </p>
+        </div>
 
-        {/* Quick Actions */}
-        <div className="flex gap-2">
+        {/* View Mode Toggle and Quick Actions */}
+        <div className="flex gap-2 flex-wrap items-center">
+          <button
+            type="button"
+            onClick={() => setViewMode(viewMode === 'grid' ? 'json' : 'grid')}
+            disabled={!sampleData && !loadingData}
+            className="inline-flex items-center gap-2 px-3 py-1.5 text-sm font-medium rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              {viewMode === 'grid' ? (
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
+              ) : (
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" />
+              )}
+            </svg>
+            {viewMode === 'grid' ? 'JSON View' : 'Grid View'}
+          </button>
           <Button variant="secondary" size="sm" onClick={handleSelectAll}>
             Select All
           </Button>
@@ -177,35 +309,62 @@ export function ConfigModal({ isOpen, onClose, widgetType, config, onSave }: Con
           </div>
         </div>
 
-        {/* Field List */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 max-h-[400px] overflow-y-auto p-1">
-          {availableFields.map((field) => {
-            const isChecked = visibleFields.includes(field.key);
-            return (
-              <label
-                key={field.key}
-                className={`flex items-start gap-3 p-4 rounded-xl border-2 cursor-pointer transition-all ${
-                  isChecked
-                    ? 'border-blue-500 bg-blue-50 dark:bg-blue-950/30'
-                    : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/50 hover:border-slate-300 dark:hover:border-slate-600'
-                }`}
-              >
-                <input
-                  type="checkbox"
-                  checked={isChecked}
-                  onChange={() => handleToggleField(field.key)}
-                  className="mt-0.5 h-5 w-5 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
-                />
-                <div className="flex-1 min-w-0">
-                  <div className="font-medium text-slate-900 dark:text-white">{field.label}</div>
-                  <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                    Type: {field.type}
+        {/* Field List or JSON Explorer */}
+        {viewMode === 'json' && sampleData ? (
+          <div className="space-y-3">
+            <div className="border border-slate-200 dark:border-slate-700 rounded-lg p-4 max-h-[400px] overflow-y-auto bg-slate-50 dark:bg-slate-900/50 font-mono text-sm">
+              {renderJsonTree(sampleData)}
+            </div>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Tip: Check the boxes next to field names to include them in your widget. Expandable objects show nested data.
+            </p>
+          </div>
+        ) : viewMode === 'json' && loadingData ? (
+          <div className="flex items-center justify-center py-12 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-900/50">
+            <div className="text-center">
+              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mx-auto mb-3"></div>
+              <p className="text-sm text-slate-600 dark:text-slate-400">Loading sample data...</p>
+            </div>
+          </div>
+        ) : viewMode === 'json' && !sampleData ? (
+          <div className="flex items-center justify-center py-12 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-900/50">
+            <div className="text-center">
+              <p className="text-sm text-slate-600 dark:text-slate-400 mb-3">Failed to load sample data</p>
+              <Button variant="secondary" size="sm" onClick={loadSampleData}>
+                Retry
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 max-h-[400px] overflow-y-auto p-1">
+            {availableFields.map((field) => {
+              const isChecked = visibleFields.includes(field.key);
+              return (
+                <label
+                  key={field.key}
+                  className={`flex items-start gap-3 p-4 rounded-xl border-2 cursor-pointer transition-all ${
+                    isChecked
+                      ? 'border-blue-500 bg-blue-50 dark:bg-blue-950/30'
+                      : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/50 hover:border-slate-300 dark:hover:border-slate-600'
+                  }`}
+                >
+                  <input
+                    type="checkbox"
+                    checked={isChecked}
+                    onChange={() => handleToggleField(field.key)}
+                    className="mt-0.5 h-5 w-5 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                  />
+                  <div className="flex-1 min-w-0">
+                    <div className="font-medium text-slate-900 dark:text-white">{field.label}</div>
+                    <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                      Type: {field.type}
+                    </div>
                   </div>
-                </div>
-              </label>
-            );
-          })}
-        </div>
+                </label>
+              );
+            })}
+          </div>
+        )}
 
         {/* Widget-specific options */}
         {widgetType === 'table' && (

@@ -8,14 +8,18 @@ A modern, responsive financial dashboard built with Next.js that allows users to
 - **Three Widget Types**:
   - **Table Widget**: Paginated stock list with search, multi-operator filtering (=, <, >), and sorting
   - **Finance Cards**: Watchlist, Market Gainers, Performance, and Financial Data views
-  - **Chart Widget**: Interactive line charts with customizable time intervals
+  - **Chart Widget**: Interactive line and candlestick charts with customizable time intervals
+- **Interactive JSON Explorer**: Dynamic field selection with dual view modes
+  - Grid View: Visual card-based field selection with type indicators
+  - JSON View: Live API response structure in expandable tree format
+  - Toggle between views to understand data structure while selecting fields
 - **Dashboard Templates**: Pre-built layouts for quick onboarding (India Market Pulse, US Tech Watch, Compact Overview)
 - **Multi-Market Support**: India (NSE/BSE with INR) and US (NASDAQ/NYSE with USD)
 - **Data Sources**: Alpha Vantage API, IndianAPI, with automatic fallback to mock data
 - **Real-time Updates**: Configurable auto-refresh intervals
 - **Data Persistence**: All configurations saved to localStorage
 - **Export/Import**: Backup and restore dashboard configurations as JSON
-- **Dark/Light Theme**: System preference detection with manual toggle
+- **Dark/Light Theme**: System preference detection with manual toggle in header
 - **Responsive Design**: Mobile-first, works on all screen sizes
 
 ## Tech Stack
@@ -46,7 +50,7 @@ finboard/
 │   │   ├── TableWidget.tsx
 │   │   ├── FinanceCardWidget.tsx
 │   │   ├── ChartWidget.tsx
-│   │   └── ConfigModal.tsx
+│   │   └── ConfigModal.tsx  # JSON Explorer with dual view modes
 │   └── ui/                 # Reusable UI components
 │       ├── Button.tsx
 │       ├── Card.tsx
@@ -136,8 +140,17 @@ npm start
 ### Configuring Widgets
 
 - Click the gear icon on any widget to open configuration
-- Toggle visible fields, enable/disable features
-- Set refresh intervals
+- **Field Selection with JSON Explorer**:
+  - Grid View: Visual card-based selection with field types
+  - JSON View: Interactive tree showing live API response structure
+  - Toggle between views to understand data while selecting fields
+  - Checkboxes to select/deselect fields in both views
+  - Quick actions: Select All / Deselect All
+- Toggle widget-specific features (sorting, search, pagination)
+- Set refresh intervals (0 to disable, minimum 10 seconds)
+- Switch between India/US markets
+- Configure chart intervals and change basis
+- Adjust card layouts (grid, list, single)
 
 ### Export/Import
 
