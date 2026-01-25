@@ -361,7 +361,7 @@ export const Dashboard = () => {
       const response = await fetch('/sample-config.json');
       const sampleConfig = await response.json();
       setImportText(JSON.stringify(sampleConfig, null, 2));
-    } catch (error) {
+    } catch {
       alert('Failed to load sample configuration');
     }
   };
