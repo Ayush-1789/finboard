@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import type { StockData } from '@/types/api';
 import type { TableConfig, WidgetConfig } from '@/types/widget';
 import { dataService } from '@/lib/api/dataService';

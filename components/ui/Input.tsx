@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { cn } from '@/lib/utils/helpers';
 
 interface InputProps extends Omit<React.InputHTMLAttributes<HTMLInputElement>, 'className'> {
