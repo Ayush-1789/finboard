@@ -1,7 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { cn } from '@/lib/utils/helpers';
 
-interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> {}
+interface InputProps extends Omit<React.InputHTMLAttributes<HTMLInputElement>, 'className'> {
+  className?: string;
+}
 
 export const Input = ({ className, ...props }: InputProps) => {
   return (
@@ -35,11 +37,8 @@ export const Select = ({ className, options, value, defaultValue, onChange, disa
     return String(initial);
   });
 
-  useEffect(() => {
-    if (value !== undefined) {
-      setInternalValue(String(value));
-    }
-  }, [value]);
+  // Sync internal value with controlled value prop
+  const selectedValue = value !== undefined ? String(value) : internalValue;
 
   useEffect(() => {
     if (!open) return;
@@ -60,7 +59,6 @@ export const Select = ({ className, options, value, defaultValue, onChange, disa
     };
   }, [open]);
 
-  const selectedValue = value !== undefined ? String(value) : internalValue;
   const selectedOption = options.find((option) => String(option.value) === selectedValue) ?? options[0];
 
   const handleSelect = (nextValue: string) => {

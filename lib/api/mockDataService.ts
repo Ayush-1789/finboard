@@ -14,7 +14,9 @@ const getMockCompanyName = (symbol: string, market: Market) => {
   return `${symbol} Inc.`;
 };
 
-const generateRandomPrice = (base: number, variance: number = 10): number => {
+// Reserved for future use
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+const _generateRandomPrice = (base: number, variance: number = 10): number => {
   return base + (Math.random() - 0.5) * variance;
 };
 

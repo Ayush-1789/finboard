@@ -47,7 +47,7 @@ export async function GET(request: Request) {
     });
 
     const text = await upstream.text();
-    let json: any;
+    let json: unknown;
     try {
       json = JSON.parse(text);
     } catch {

@@ -11,8 +11,8 @@ interface MarketStore {
   loadMarket: () => void;
 }
 
-export const useMarketStore = create<MarketStore>((set, get) => ({
-  market: 'in',
+export const useMarketStore = create<MarketStore>((set) => ({
+  market: 'in' as Market,
 
   setMarket: (market) => {
     set({ market });

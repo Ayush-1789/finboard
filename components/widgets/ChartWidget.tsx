@@ -18,7 +18,7 @@ import { Line, Chart } from 'react-chartjs-2';
 import { CandlestickController, CandlestickElement } from 'chartjs-chart-financial';
 import 'chartjs-adapter-date-fns';
 import type { ChartDataPoint } from '@/types/api';
-import type { ChartConfig } from '@/types/widget';
+import type { ChartConfig, WidgetConfig } from '@/types/widget';
 import { dataService } from '@/lib/api/dataService';
 import { useDataSourceStore } from '@/lib/store/dataSourceStore';
 import { isRateLimitError } from '@/lib/utils/apiErrors';
@@ -48,7 +48,7 @@ interface ChartWidgetProps {
   config: ChartConfig;
   onRemove: () => void;
   onEdit?: () => void;
-  widgetConfig?: any;
+  widgetConfig?: WidgetConfig;
   dragHandle?: React.ReactNode;
   refreshInterval?: number;
 }
@@ -60,7 +60,7 @@ export const ChartWidget = ({ title, config, onRemove, onEdit, widgetConfig, dra
   const selectedFields = (() => {
     const allowed = new Set(['open', 'high', 'low', 'close', 'volume']);
     const raw = Array.isArray(widgetConfig?.visibleFields) ? widgetConfig.visibleFields : [];
-    const cleaned = raw.filter((f: any) => typeof f === 'string' && allowed.has(f));
+    const cleaned = raw.filter((f: unknown) => typeof f === 'string' && allowed.has(f));
     return cleaned.length ? cleaned : ['open', 'high', 'low', 'close', 'volume'];
   })();
   const [data, setData] = useState<ChartDataPoint[]>([]);
@@ -122,6 +122,7 @@ export const ChartWidget = ({ title, config, onRemove, onEdit, widgetConfig, dra
       const interval = setInterval(loadData, refreshInterval);
       return () => clearInterval(interval);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [config.symbol, config.interval, refreshInterval, source, market]);
 
   const loadData = async () => {
@@ -196,7 +197,7 @@ export const ChartWidget = ({ title, config, onRemove, onEdit, widgetConfig, dra
     datasets: [
       {
         label: config.symbol,
-        data: data.map((d) => Number((d as any)[lineField] ?? 0)),
+        data: data.map((d) => Number(d[lineField] ?? 0)),
         borderColor: 'rgb(59, 130, 246)',
         backgroundColor: 'rgba(59, 130, 246, 0.1)',
         fill: true,
@@ -230,7 +231,7 @@ export const ChartWidget = ({ title, config, onRemove, onEdit, widgetConfig, dra
         },
         barThickness: 6,
         maxBarThickness: 10,
-      } as any,
+      },
     ],
   };
 
@@ -252,7 +253,7 @@ export const ChartWidget = ({ title, config, onRemove, onEdit, widgetConfig, dra
         padding: 12,
         displayColors: true,
         callbacks: {
-          label: function (context: any) {
+          label: function (context: { dataset: { label?: string }; parsed: { y: number | null } }) {
             let label = context.dataset.label || '';
             if (label) {
               label += ': ';
@@ -283,8 +284,8 @@ export const ChartWidget = ({ title, config, onRemove, onEdit, widgetConfig, dra
         },
         ticks: {
           color: isDark ? '#9ca3af' : '#6b7280',
-          callback: function (value: any) {
-            return formatCurrency(value, currency);
+          callback: function (value: string | number) {
+            return formatCurrency(Number(value), currency);
           },
         },
       },
@@ -297,7 +298,7 @@ export const ChartWidget = ({ title, config, onRemove, onEdit, widgetConfig, dra
       ? 'week'
       : 'month';
 
-  const candlestickOptions: any = {
+  const candlestickOptions = {
     responsive: true,
     maintainAspectRatio: false,
     parsing: false,
@@ -314,12 +315,12 @@ export const ChartWidget = ({ title, config, onRemove, onEdit, widgetConfig, dra
         borderWidth: 1,
         padding: 12,
         callbacks: {
-          label: (context: any) => {
+          label: (context: { raw?: { o?: number; h?: number; l?: number; c?: number } }) => {
             const raw = context.raw || {};
-            const o = formatCurrency(raw.o, currency);
-            const h = formatCurrency(raw.h, currency);
-            const l = formatCurrency(raw.l, currency);
-            const c = formatCurrency(raw.c, currency);
+            const o = formatCurrency(raw.o || 0, currency);
+            const h = formatCurrency(raw.h || 0, currency);
+            const l = formatCurrency(raw.l || 0, currency);
+            const c = formatCurrency(raw.c || 0, currency);
             return `O: ${o}  H: ${h}  L: ${l}  C: ${c}`;
           },
         },
@@ -327,7 +328,7 @@ export const ChartWidget = ({ title, config, onRemove, onEdit, widgetConfig, dra
     },
     scales: {
       x: {
-        type: 'time',
+        type: 'time' as const,
         time: {
           unit: timeUnit,
           tooltipFormat: timeUnit === 'month' ? 'MMM yyyy' : 'MMM d',
@@ -348,8 +349,8 @@ export const ChartWidget = ({ title, config, onRemove, onEdit, widgetConfig, dra
         },
         ticks: {
           color: isDark ? '#9ca3af' : '#6b7280',
-          callback: function (value: any) {
-            return formatCurrency(value, currency);
+          callback: function (value: string | number) {
+            return formatCurrency(Number(value), currency);
           },
         },
       },
@@ -366,8 +367,8 @@ export const ChartWidget = ({ title, config, onRemove, onEdit, widgetConfig, dra
         : undefined;
 
   const priceField = (selectedFields.includes('close') ? 'close' : lineField) as 'open' | 'high' | 'low' | 'close';
-  const latestValue = latestData ? (latestData as any)[priceField] as number : 0;
-  const referenceValue = referenceData ? (referenceData as any)[priceField] as number : 0;
+  const latestValue = latestData ? (latestData[priceField] as number) : 0;
+  const referenceValue = referenceData ? (referenceData[priceField] as number) : 0;
 
   const priceChange = latestData && referenceData ? latestValue - referenceValue : 0;
   const priceChangePercent = latestData && referenceData && referenceValue !== 0

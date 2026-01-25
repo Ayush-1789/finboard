@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState, Suspense } from 'react';
+import React, { useEffect, useState } from 'react';
 import dynamic from 'next/dynamic';
 import {
   DndContext,
@@ -20,7 +20,7 @@ import {
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { useWidgetStore } from '@/lib/store/widgetStore';
-import type { WidgetConfig } from '@/types/widget';
+import type { WidgetConfig, TableConfig, FinanceCardConfig, ChartConfig } from '@/types/widget';
 import { Button } from '../ui/Button';
 import { AddWidgetModal } from './AddWidgetModal';
 import { ConfigModal } from '../widgets/ConfigModal';
@@ -78,7 +78,7 @@ const SortableWidget = ({ widget, onEdit }: SortableWidgetProps) => {
         return (
           <TableWidget
             title={widget.title}
-            config={widget.config as any}
+            config={widget.config as TableConfig}
             onRemove={() => removeWidget(widget.id)}
             onEdit={onEdit}
             widgetConfig={widget}
@@ -90,7 +90,7 @@ const SortableWidget = ({ widget, onEdit }: SortableWidgetProps) => {
         return (
           <FinanceCardWidget
             title={widget.title}
-            config={widget.config as any}
+            config={widget.config as FinanceCardConfig}
             onRemove={() => removeWidget(widget.id)}
             onEdit={onEdit}
             widgetConfig={widget}
@@ -102,7 +102,7 @@ const SortableWidget = ({ widget, onEdit }: SortableWidgetProps) => {
         return (
           <ChartWidget
             title={widget.title}
-            config={widget.config as any}
+            config={widget.config as ChartConfig}
             onRemove={() => removeWidget(widget.id)}
             onEdit={onEdit}
             widgetConfig={widget}
@@ -342,7 +342,7 @@ export const Dashboard = () => {
       const confirmReplace = window.confirm('Apply this template? It will replace your current widgets.');
       if (!confirmReplace) return;
     }
-    applyTemplate(template.widgets as any);
+    applyTemplate(template.widgets as WidgetConfig[]);
   };
 
   const handleImport = () => {

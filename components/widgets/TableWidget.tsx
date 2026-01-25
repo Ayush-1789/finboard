@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useMemo } from 'react';
 import type { StockData } from '@/types/api';
-import type { TableConfig } from '@/types/widget';
+import type { TableConfig, WidgetConfig } from '@/types/widget';
 import { dataService } from '@/lib/api/dataService';
 import { useDataSourceStore } from '@/lib/store/dataSourceStore';
 import { isRateLimitError } from '@/lib/utils/apiErrors';
@@ -19,7 +19,7 @@ interface TableWidgetProps {
   config: TableConfig;
   onRemove: () => void;
   onEdit?: () => void;
-  widgetConfig?: any;
+  widgetConfig?: WidgetConfig;
   dragHandle?: React.ReactNode;
   refreshInterval?: number;
 }
@@ -50,6 +50,7 @@ export const TableWidget = ({ title, config, onRemove, onEdit, widgetConfig, dra
       const interval = setInterval(loadData, refreshInterval);
       return () => clearInterval(interval);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [source, refreshInterval, market]);
 
   const loadData = async () => {
@@ -102,7 +103,7 @@ export const TableWidget = ({ title, config, onRemove, onEdit, widgetConfig, dra
       const needle = filterValue.trim();
       if (needle && filterField) {
         result = result.filter((stock) => {
-          const value = (stock as any)[filterField];
+          const value = (stock as Record<string, unknown>)[filterField];
           if (value === undefined || value === null) return false;
           // Numeric comparison for numeric fields
           if (["price","change","changePercent","volume","open","close","high","low"].includes(filterField)) {
@@ -121,7 +122,7 @@ export const TableWidget = ({ title, config, onRemove, onEdit, widgetConfig, dra
     }
 
     return result;
-  }, [data, searchTerm, config.filterEnabled, filterField, filterValue]);
+  }, [data, searchTerm, config.filterEnabled, filterField, filterValue, filterOperator]);
 
   const sortedData = useMemo(() => {
     return [...filteredData].sort((a, b) => {

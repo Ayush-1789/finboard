@@ -19,7 +19,6 @@ export const Modal = ({ isOpen, onClose, title, children, size = 'md' }: ModalPr
 
     if (!isOpen) {
       document.body.style.overflow = 'unset';
-      setAnimateIn(false);
       return;
     }
 

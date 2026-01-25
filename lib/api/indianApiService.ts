@@ -43,7 +43,7 @@ const deriveReadableSymbolFromCompanyName = (companyName: unknown) => {
   return normalizeSymbol(firstWord.replace(/[^A-Za-z0-9.&-]/g, ''));
 };
 
-const pickBestSymbol = (obj: any) => {
+const pickBestSymbol = (obj: Record<string, unknown>) => {
 
   const preferredCandidates = [
     obj?.ticker,
@@ -88,50 +88,53 @@ class IndianApiService {
   }
 
   async getStockByName(name: string) {
-    return this.client.get<any>('', { path: '/stock', name }, false);
+    return this.client.get<Record<string, unknown>>('', { path: '/stock', name }, false);
   }
 
   async getTrending() {
-    return this.client.get<any>('', { path: '/trending' }, false);
+    return this.client.get<Record<string, unknown>>('', { path: '/trending' }, false);
   }
 
   private async searchIndustry(query: string) {
     // Try with `query` param first, then `search` if needed.
-    const first = await this.client.get<any>('', { path: '/industry_search', query }, false);
-    const extract = (payload: any): any[] => {
-      if (!payload) return [];
-      if (Array.isArray(payload)) return payload;
-      return payload.data || payload.results || payload.stocks || payload.items || [];
+    const first = await this.client.get<Record<string, unknown>>('', { path: '/industry_search', query }, false);
+    const extract = (payload: unknown): Record<string, unknown>[] => {
+      if (!payload || typeof payload !== 'object') return [];
+      if (Array.isArray(payload)) return payload as Record<string, unknown>[];
+      const obj = payload as Record<string, unknown>;
+      const data = obj.data || obj.results || obj.stocks || obj.items;
+      return Array.isArray(data) ? data as Record<string, unknown>[] : [];
     };
 
     const firstItems = extract(first);
     if (firstItems.length > 0) return firstItems;
 
-    const second = await this.client.get<any>('', { path: '/industry_search', search: query }, false);
+    const second = await this.client.get<Record<string, unknown>>('', { path: '/industry_search', search: query }, false);
     return extract(second);
   }
 
   async getHistoricalPrice(stock_name: string, period: '1m' | '6m' | '1yr' | '3yr' | '5yr' | '10yr' | 'max' = '1yr') {
-    return this.client.get<any>('', { path: '/historical_data', stock_name, period, filter: 'price' }, false);
+    return this.client.get<Record<string, unknown>>('', { path: '/historical_data', stock_name, period, filter: 'price' }, false);
   }
 
   async getQuote(stockName: string, exchange: 'NSE' | 'BSE' = 'NSE'): Promise<StockData> {
     const data = await this.getStockByName(stockName);
 
-    const bse = data?.currentPrice?.BSE;
-    const nse = data?.currentPrice?.NSE;
+    const currentPrice = (data?.currentPrice as Record<string, unknown>) || {};
+    const bse = currentPrice.BSE;
+    const nse = currentPrice.NSE;
     const price = exchange === 'BSE' ? toNumber(bse) : toNumber(nse);
 
     const percentChange = toNumber(data?.percentChange);
     // net change isn't always present in /stock response; approximate from %
     const change = price * (percentChange / 100);
 
-    const picked = pickBestSymbol(data);
+    const picked = pickBestSymbol(data as Record<string, unknown>);
     const symbolBase = picked || normalizeSymbol(stockName);
 
     return {
       symbol: `${symbolBase}.${exchange === 'BSE' ? 'BO' : 'NS'}`,
-      name: data?.companyName || inferNameFromTicker(symbolBase || stockName),
+      name: String(data?.companyName || inferNameFromTicker(symbolBase || stockName)),
       price,
       change,
       changePercent: percentChange,
@@ -142,8 +145,9 @@ class IndianApiService {
 
   async getTopGainersLosers(): Promise<{ gainers: StockData[]; losers: StockData[] }> {
     const data = await this.getTrending();
-    const gainersRaw = data?.trending_stocks?.top_gainers || [];
-    const losersRaw = data?.trending_stocks?.top_losers || [];
+    const trendingStocks = (data?.trending_stocks as Record<string, unknown[]>) || {};
+    const gainersRaw = trendingStocks.top_gainers || [];
+    const losersRaw = trendingStocks.top_losers || [];
 
     const resolveSymbolForCompany = async (companyName: string, fallback: string) => {
       const key = companyName.trim().toLowerCase();
@@ -155,7 +159,7 @@ class IndianApiService {
 
       try {
         const details = await this.getStockByName(companyName);
-        const fromStock = pickBestSymbol(details);
+        const fromStock = pickBestSymbol(details as Record<string, unknown>);
         if (fromStock) resolved = fromStock;
       } catch {
         // ignore
@@ -165,10 +169,10 @@ class IndianApiService {
         try {
           const results = await this.searchIndustry(companyName);
           const normalizedName = companyName.trim().toLowerCase();
-          const best = results.find((r: any) => {
+          const best = results.find((r) => {
             const name = String(r?.company_name || r?.company || r?.companyName || '').trim().toLowerCase();
             return name === normalizedName;
-          }) || results.find((r: any) => {
+          }) || results.find((r) => {
             const name = String(r?.company_name || r?.company || r?.companyName || '').trim().toLowerCase();
             return name.includes(normalizedName) || normalizedName.includes(name);
           }) || results[0];
@@ -186,7 +190,7 @@ class IndianApiService {
       return resolved;
     };
 
-    const mapItem = async (item: any): Promise<StockData> => {
+    const mapItem = async (item: Record<string, unknown>): Promise<StockData> => {
       const price = toNumber(item.price);
       const changePercent = toNumber(item.percent_change);
       const change = item.net_change !== undefined ? toNumber(item.net_change) : price * (changePercent / 100);
@@ -213,24 +217,25 @@ class IndianApiService {
     };
 
     return {
-      gainers: await Promise.all(gainersRaw.map(mapItem)),
-      losers: await Promise.all(losersRaw.map(mapItem)),
+      gainers: await Promise.all(gainersRaw.map((item) => mapItem(item as Record<string, unknown>))),
+      losers: await Promise.all(losersRaw.map((item) => mapItem(item as Record<string, unknown>))),
     };
   }
 
   async getChartData(stockName: string, points: number = 50): Promise<ChartDataPoint[]> {
     const data = await this.getHistoricalPrice(stockName, '1yr');
-    const datasets = data?.datasets || [];
+    const datasets = ((data?.datasets as Record<string, unknown>[]) || []);
 
     // Prefer "Price" dataset
-    const priceDataset = datasets.find((d: any) => String(d.metric || '').toLowerCase() === 'price') || datasets[0];
-    const values: Array<any> = priceDataset?.values || [];
+    const priceDataset = datasets.find((d) => String(d.metric || '').toLowerCase() === 'price') || datasets[0];
+    const values: unknown[] = (priceDataset?.values as unknown[]) || [];
 
     // values are like: ["2024-06-27", "3934.15"]
     const parsed = values
-      .map((row: any) => {
-        const dateStr = row?.[0];
-        const v = row?.[1];
+      .map((row) => {
+        if (!Array.isArray(row)) return null;
+        const dateStr = row[0];
+        const v = row[1];
         if (!dateStr) return null;
         const close = toNumber(v);
         // We don't get OHLC from this endpoint; approximate OHLC around close.
@@ -239,7 +244,7 @@ class IndianApiService {
         const low = Math.min(open, close) * (1 - Math.random() * 0.01);
 
         return {
-          timestamp: new Date(dateStr).toISOString(),
+          timestamp: new Date(String(dateStr)).toISOString(),
           open: clamp(open, 0, Number.MAX_SAFE_INTEGER),
           high: clamp(high, 0, Number.MAX_SAFE_INTEGER),
           low: clamp(low, 0, Number.MAX_SAFE_INTEGER),
