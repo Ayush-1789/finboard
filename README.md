@@ -5,6 +5,7 @@ A modern, responsive financial dashboard built with Next.js that allows users to
 ## Features
 
 ### Core Features
+
 - **Widget Management**: Add, remove, and rearrange widgets with drag-and-drop
 - **Real-Time Updates**: WebSocket-powered live data updates every 5 seconds
 - **Manual WebSocket Control**: Connect/disconnect controls with connection metrics
@@ -22,6 +23,7 @@ A modern, responsive financial dashboard built with Next.js that allows users to
 - **Responsive Design**: Mobile-first, works on all screen sizes
 
 ### Real-Time Data
+
 - Three data source options: Mock, API, WebSocket
 - Manual WebSocket connection controls
 - Connection metrics (uptime, messages, subscriptions)
@@ -104,11 +106,13 @@ WS_PORT=3001
 ### Development
 
 #### Option 1: Run Both Servers Together
+
 ```bash
 npm run dev:all
 ```
 
 #### Option 2: Run Separately
+
 ```bash
 # Terminal 1: WebSocket server
 ./scripts/start-websocket.sh
@@ -178,11 +182,13 @@ The header provides three data source options:
 When WebSocket source is selected, a connection status indicator appears:
 
 **Connecting:**
+
 1. Click "WebSocket" button in header
 2. Connection automatically initiates
 3. Status shows "Connecting..." (yellow)
 
 **Connected:**
+
 - Green pulsing indicator
 - Click to view connection details:
   - Uptime
@@ -191,6 +197,7 @@ When WebSocket source is selected, a connection status indicator appears:
 - Click "Disconnect" to close connection
 
 **Disconnected:**
+
 - Gray indicator
 - Click to view details
 - Click "Connect" to reconnect
@@ -243,12 +250,14 @@ The application uses a hybrid architecture with three distinct data sources:
 ### Connection Status
 
 The WebSocket status indicator shows:
+
 - **Connected** (green with pulse): Active connection, receiving updates
 - **Connecting...** (yellow): Connection attempt in progress
 - **Disconnected** (gray): No active connection
 - **Error** (red): Connection failed
 
 Click the indicator to view detailed metrics:
+
 - Connection uptime
 - Messages received
 - Active subscriptions
@@ -257,14 +266,17 @@ Click the indicator to view detailed metrics:
 ### Manual Control
 
 **Connect:**
+
 - Click "WebSocket" button in header (auto-connects)
 - Or click status indicator → "Connect" button
 
 **Disconnect:**
+
 - Click status indicator → "Disconnect" button
 - Auto-reconnect is disabled after manual disconnect
 
 **Reconnect:**
+
 - Click status indicator → "Connect" button
 - Auto-reconnect is re-enabled
 
@@ -296,16 +308,17 @@ In production, the WebSocket server runs on Render.com with secure WebSocket (ws
 
 Four Zustand stores handle application state:
 
-| Store             | Purpose                                      | Persisted |
-| ----------------- | -------------------------------------------- | --------- |
-| `widgetStore`     | Widget CRUD, ordering, import/export         | Yes       |
-| `themeStore`      | Dark/light theme                             | Yes       |
-| `dataSourceStore` | Data source selection, WebSocket control     | Yes       |
-| `marketStore`     | India/US market selection                    | Yes       |
+| Store             | Purpose                                  | Persisted |
+| ----------------- | ---------------------------------------- | --------- |
+| `widgetStore`     | Widget CRUD, ordering, import/export     | Yes       |
+| `themeStore`      | Dark/light theme                         | Yes       |
+| `dataSourceStore` | Data source selection, WebSocket control | Yes       |
+| `marketStore`     | India/US market selection                | Yes       |
 
 ### Data Source Store
 
 The `dataSourceStore` manages:
+
 - Current data source (`'mock' | 'alpha' | 'websocket'`)
 - WebSocket connection state
 - Connect/disconnect methods
