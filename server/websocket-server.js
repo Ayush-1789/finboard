@@ -14,10 +14,137 @@ const http = require('http');
 const { generateStockData } = require('./demo-data-generator');
 
 const PORT = process.env.PORT || process.env.WS_PORT || 3001;
-const ALPHA_VANTAGE_KEY = process.env.ALPHA_VANTAGE_API_KEY;
-const INDIANAPI_KEY = process.env.INDIANAPI_STOCK_API_KEY;
 const USE_DEMO_MODE = process.env.USE_DEMO_MODE === 'true' || false;
 const WS_REFRESH_INTERVAL = parseInt(process.env.WS_REFRESH_INTERVAL || '60000', 10); // Default 60 seconds
+
+// API Key Rotator for handling multiple keys
+class ApiKeyRotator {
+  constructor(prefix) {
+    this.keys = [];
+    this.currentIndex = 0;
+    this.failedKeys = new Set();
+    this.lastRotation = Date.now();
+    this.RESET_FAILED_KEYS_AFTER = 5 * 60 * 1000; // 5 minutes
+
+    // Load keys from environment
+    for (let i = 1; i <= 10; i++) {
+      const key = process.env[`${prefix}_${i}`];
+      if (key && key.trim() && key.trim().length > 0) {
+        this.keys.push(key.trim());
+      }
+    }
+
+    // Fallback to single key
+    if (this.keys.length === 0) {
+      const singleKey = process.env[prefix];
+      if (singleKey && singleKey.trim() && singleKey.trim().length > 0) {
+        this.keys.push(singleKey.trim());
+      }
+    }
+
+    console.log(`[ApiKeyRotator] Loaded ${this.keys.length} keys for ${prefix}`);
+  }
+
+  getKey() {
+    if (this.keys.length === 0) return null;
+
+    // Reset failed keys after timeout
+    if (Date.now() - this.lastRotation > this.RESET_FAILED_KEYS_AFTER) {
+      console.log('[ApiKeyRotator] Timeout reached, resetting failed keys');
+      this.failedKeys.clear();
+      this.lastRotation = Date.now();
+    }
+
+    // Find next available key
+    let attempts = 0;
+    while (attempts < this.keys.length) {
+      const key = this.keys[this.currentIndex];
+      if (!this.failedKeys.has(key)) {
+        return key;
+      }
+      this.currentIndex = (this.currentIndex + 1) % this.keys.length;
+      attempts++;
+    }
+
+    // All keys have failed - don't reset, return null
+    console.warn('[ApiKeyRotator] All keys have failed');
+    return null;
+  }
+
+  rotateKey(reason) {
+    if (this.keys.length === 0) return null;
+
+    const failedKey = this.keys[this.currentIndex];
+    this.failedKeys.add(failedKey);
+    this.lastRotation = Date.now();
+
+    console.log(`[ApiKeyRotator] Rotating key (reason: ${reason || 'unknown'})`);
+    console.log(`[ApiKeyRotator] Failed keys: ${this.failedKeys.size}/${this.keys.length}`);
+
+    this.currentIndex = (this.currentIndex + 1) % this.keys.length;
+    return this.getKey();
+  }
+
+  getAvailableCount() {
+    // Don't reset failed keys when just checking count
+    return this.keys.length - this.failedKeys.size;
+  }
+}
+
+const alphaVantageRotator = new ApiKeyRotator('ALPHA_VANTAGE_API_KEY');
+const indianApiRotator = new ApiKeyRotator('INDIANAPI_STOCK_API_KEY');
+
+// Request queue for Alpha Vantage to respect 1 req/sec limit
+const alphaVantageQueue = [];
+let alphaVantageProcessing = false;
+let lastAlphaVantageRequest = 0;
+const ALPHA_VANTAGE_MIN_INTERVAL = 1100; // 1.1 seconds between requests
+
+async function queueAlphaVantageRequest(symbol) {
+  return new Promise((resolve, reject) => {
+    alphaVantageQueue.push({ symbol, resolve, reject });
+    processAlphaVantageQueue();
+  });
+}
+
+async function processAlphaVantageQueue() {
+  if (alphaVantageProcessing || alphaVantageQueue.length === 0) {
+    return;
+  }
+
+  alphaVantageProcessing = true;
+
+  while (alphaVantageQueue.length > 0) {
+    const now = Date.now();
+    const timeSinceLastRequest = now - lastAlphaVantageRequest;
+
+    if (timeSinceLastRequest < ALPHA_VANTAGE_MIN_INTERVAL) {
+      await new Promise((resolve) =>
+        setTimeout(resolve, ALPHA_VANTAGE_MIN_INTERVAL - timeSinceLastRequest)
+      );
+    }
+
+    const request = alphaVantageQueue.shift();
+    if (request) {
+      lastAlphaVantageRequest = Date.now();
+      try {
+        const data = await fetchAlphaVantageQuoteInternal(request.symbol);
+        request.resolve(data);
+      } catch (error) {
+        request.reject(error);
+      }
+    }
+  }
+
+  alphaVantageProcessing = false;
+}
+
+/**
+ * Fetch stock data from Alpha Vantage (queued to respect rate limits)
+ */
+function fetchAlphaVantageQuote(symbol) {
+  return queueAlphaVantageRequest(symbol);
+}
 
 // Store active subscriptions: symbol -> Set of WebSocket clients
 const subscriptions = new Map();
@@ -52,6 +179,8 @@ server.listen(PORT, '0.0.0.0', () => {
   console.log(`WebSocket server running on port ${PORT}`);
   console.log(`Health check available at http://0.0.0.0:${PORT}/health`);
   console.log(`Refresh interval: ${WS_REFRESH_INTERVAL}ms (${WS_REFRESH_INTERVAL / 1000}s)`);
+  console.log(`Alpha Vantage: ${alphaVantageRotator.keys.length} keys loaded`);
+  console.log(`Indian API: ${indianApiRotator.keys.length} keys loaded`);
   if (USE_DEMO_MODE) {
     console.log('⚠️  DEMO MODE ENABLED - Using simulated data');
   } else {
@@ -60,16 +189,18 @@ server.listen(PORT, '0.0.0.0', () => {
 });
 
 /**
- * Fetch stock data from Alpha Vantage
+ * Internal Alpha Vantage fetch (called by queue)
  */
-function fetchAlphaVantageQuote(symbol) {
+function fetchAlphaVantageQuoteInternal(symbol) {
   return new Promise((resolve, reject) => {
-    if (!ALPHA_VANTAGE_KEY) {
-      reject(new Error('ALPHA_VANTAGE_API_KEY not configured'));
+    const apiKey = alphaVantageRotator.getKey();
+
+    if (!apiKey) {
+      reject(new Error('ALPHA_VANTAGE_API_KEY not configured or all keys are rate limited'));
       return;
     }
 
-    const url = `https://www.alphavantage.co/query?function=GLOBAL_QUOTE&symbol=${symbol}&apikey=${ALPHA_VANTAGE_KEY}`;
+    const url = `https://www.alphavantage.co/query?function=GLOBAL_QUOTE&symbol=${symbol}&apikey=${apiKey}`;
 
     https
       .get(url, (res) => {
@@ -80,11 +211,66 @@ function fetchAlphaVantageQuote(symbol) {
         });
 
         res.on('end', () => {
+          console.log(
+            `[Alpha Vantage] Response for ${symbol}: status=${res.statusCode}, length=${data.length}`
+          );
+
           try {
             const json = JSON.parse(data);
+
+            // Log the response structure for debugging
+            console.log(
+              `[Alpha Vantage] Response keys for ${symbol}:`,
+              Object.keys(json).join(', ')
+            );
+
+            // Check for rate limit or errors (Note, Error Message, or Information)
+            if (json.Note || json['Error Message'] || json.Information) {
+              const errorMsg = json.Note || json['Error Message'] || json.Information;
+              console.log(`[Alpha Vantage] Error/Note/Info for ${symbol}:`, errorMsg);
+
+              // Check if it's a rate limit message
+              if (
+                errorMsg.includes('rate limit') ||
+                errorMsg.includes('premium') ||
+                errorMsg.includes('sparingly') ||
+                errorMsg.includes('per second')
+              ) {
+                console.log('[Alpha Vantage] Rate limit hit, rotating key...');
+
+                // Check if we have more keys available BEFORE rotating
+                const availableBefore = alphaVantageRotator.getAvailableCount();
+                if (availableBefore <= 1) {
+                  // This is the last available key, don't retry
+                  console.error('[Alpha Vantage] Last key is rate limited, stopping retries');
+                  reject(new Error('Alpha Vantage: All API keys are rate limited'));
+                  return;
+                }
+
+                const nextKey = alphaVantageRotator.rotateKey('rate limit');
+
+                if (nextKey) {
+                  console.log('[Alpha Vantage] Retrying with next available key...');
+                  // Retry with next key
+                  fetchAlphaVantageQuoteInternal(symbol).then(resolve).catch(reject);
+                  return;
+                } else {
+                  console.error('[Alpha Vantage] No more keys available, stopping retries');
+                  reject(new Error('Alpha Vantage: All API keys are rate limited'));
+                  return;
+                }
+              }
+              reject(new Error(errorMsg));
+              return;
+            }
+
             const quote = json['Global Quote'];
 
             if (!quote || Object.keys(quote).length === 0) {
+              console.log(
+                `[Alpha Vantage] Empty quote data for ${symbol}, full response:`,
+                JSON.stringify(json).substring(0, 200)
+              );
               reject(new Error(`No data for symbol: ${symbol}`));
               return;
             }
@@ -102,8 +288,10 @@ function fetchAlphaVantageQuote(symbol) {
               timestamp: Date.now(),
             };
 
+            console.log(`[Alpha Vantage] Successfully parsed data for ${symbol}`);
             resolve(stockData);
           } catch (error) {
+            console.error(`[Alpha Vantage] Parse error for ${symbol}:`, error.message);
             reject(error);
           }
         });
@@ -117,7 +305,9 @@ function fetchAlphaVantageQuote(symbol) {
  */
 function fetchIndianAPIQuote(symbol) {
   return new Promise((resolve, reject) => {
-    if (!INDIANAPI_KEY) {
+    const apiKey = indianApiRotator.getKey();
+
+    if (!apiKey) {
       reject(new Error('INDIANAPI_STOCK_API_KEY not configured'));
       return;
     }
@@ -138,7 +328,7 @@ function fetchIndianAPIQuote(symbol) {
 
     const options = {
       headers: {
-        'x-api-key': INDIANAPI_KEY,
+        'x-api-key': apiKey,
         Accept: 'application/json',
       },
     };
@@ -158,6 +348,25 @@ function fetchIndianAPIQuote(symbol) {
 
           // Check HTTP status code first
           if (res.statusCode !== 200) {
+            // Check for rate limit (429)
+            if (res.statusCode === 429) {
+              console.log('[Indian API] Rate limit hit, rotating key...');
+              const nextKey = indianApiRotator.rotateKey('rate limit');
+
+              // Only retry if we have available keys (not all failed)
+              if (nextKey && indianApiRotator.getAvailableCount() > 0) {
+                console.log('[Indian API] Retrying with next available key...');
+                // Retry with next key
+                fetchIndianAPIQuote(symbol).then(resolve).catch(reject);
+                return;
+              } else {
+                console.error('[Indian API] All keys are rate limited, stopping retries');
+                reject(
+                  new Error(`Indian API error (${res.statusCode}): All API keys are rate limited`)
+                );
+                return;
+              }
+            }
             reject(new Error(`Indian API error (${res.statusCode}): ${data.substring(0, 100)}`));
             return;
           }
