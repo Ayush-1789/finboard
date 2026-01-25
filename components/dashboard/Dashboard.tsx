@@ -63,13 +63,13 @@ const SortableWidget = ({ widget, onEdit }: SortableWidgetProps) => {
     const dragHandle = (
       <button
         {...listeners}
-        className="cursor-move bg-white dark:bg-gray-800 rounded-lg p-2 hover:bg-gray-100 dark:hover:bg-gray-700 border border-gray-200 dark:border-gray-700 opacity-80 hover:opacity-100"
+        className="cursor-move rounded-lg p-2 hover:bg-gray-100 dark:hover:bg-gray-700 hover:border hover:border-gray-200 dark:hover:border-gray-700"
         title="Drag to reorder"
         tabIndex={-1}
         style={{ marginRight: 4 }}
       >
         <svg className="w-5 h-5 text-gray-600 dark:text-gray-400" fill="currentColor" viewBox="0 0 20 20">
-          <path d="M10 6a2 2 0 110-4 2 2 0 010 4zM10 12a2 2 0 110-4 2 2 0 010 4zM10 18a2 2 0 110-4 2 2 0 010 4z" />
+          <path d="M7 2a2 2 0 1 0 .001 4.001A2 2 0 0 0 7 2zm0 6a2 2 0 1 0 .001 4.001A2 2 0 0 0 7 8zm0 6a2 2 0 1 0 .001 4.001A2 2 0 0 0 7 14zm6-8a2 2 0 1 0-.001-4.001A2 2 0 0 0 13 6zm0 2a2 2 0 1 0 .001 4.001A2 2 0 0 0 13 8zm0 6a2 2 0 1 0 .001 4.001A2 2 0 0 0 13 14z" />
         </svg>
       </button>
     );
