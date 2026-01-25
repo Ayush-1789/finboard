@@ -789,7 +789,7 @@ export const ChartWidget = ({
 
         {latestData && (
           <div className="mt-4 pt-4 border-t border-gray-200 dark:border-gray-700">
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-4">
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4">
               {selectedFields.includes('open') && (
                 <div>
                   <div className="text-sm text-gray-500 dark:text-gray-400">Open</div>

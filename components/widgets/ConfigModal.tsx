@@ -640,7 +640,7 @@ export function ConfigModal({ isOpen, onClose, widgetType, config, onSave }: Con
         </div>
 
         {/* Actions */}
-        <div className="flex gap-3 pt-4 border-t border-slate-200 dark:border-slate-700">
+        <div className="flex flex-col-reverse sm:flex-row gap-3 pt-4 border-t border-slate-200 dark:border-slate-700">
           <Button variant="secondary" onClick={onClose} className="flex-1">
             Cancel
           </Button>

@@ -185,7 +185,7 @@ export const AddWidgetModal = ({ isOpen, onClose }: AddWidgetModalProps) => {
               />
             </div>
 
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
                   Chart Type
@@ -219,7 +219,7 @@ export const AddWidgetModal = ({ isOpen, onClose }: AddWidgetModalProps) => {
         )}
 
         {widgetType === 'finance-card' && (
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
                 Card Type
@@ -269,11 +269,11 @@ export const AddWidgetModal = ({ isOpen, onClose }: AddWidgetModalProps) => {
           </p>
         </div>
 
-        <div className="flex justify-end space-x-3 pt-4">
-          <Button type="button" variant="secondary" onClick={onClose}>
+        <div className="flex flex-col-reverse sm:flex-row justify-end gap-3 pt-4">
+          <Button type="button" variant="secondary" onClick={onClose} className="w-full sm:w-auto">
             Cancel
           </Button>
-          <Button type="submit" variant="primary">
+          <Button type="submit" variant="primary" className="w-full sm:w-auto">
             Add Widget
           </Button>
         </div>

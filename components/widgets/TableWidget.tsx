@@ -574,139 +574,151 @@ export const TableWidget = ({
           </div>
         )}
 
-        <div className="overflow-x-auto">
-          <table className="w-full">
-            <thead>
-              <tr className="border-b border-gray-200 dark:border-gray-700">
-                {config.fields.includes('symbol') && (
-                  <th
-                    className={`text-left py-3 px-4 font-semibold text-gray-700 dark:text-gray-300 ${
-                      isSortable ? 'cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-700' : ''
-                    }`}
-                    onClick={() => handleSort('symbol')}
-                  >
-                    <div className="flex items-center space-x-1">
-                      <span>RIC</span>
-                      {sortField === 'symbol' && <span>{sortDirection === 'asc' ? '↑' : '↓'}</span>}
-                    </div>
-                  </th>
-                )}
-                {config.fields.includes('name') && (
-                  <th className="text-left py-3 px-4 font-semibold text-gray-700 dark:text-gray-300">
-                    Name
-                  </th>
-                )}
-                {config.fields.includes('price') && (
-                  <th
-                    className={`text-right py-3 px-4 font-semibold text-gray-700 dark:text-gray-300 ${
-                      isSortable ? 'cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-700' : ''
-                    }`}
-                    onClick={() => handleSort('price')}
-                  >
-                    <div className="flex items-center justify-end space-x-1">
-                      <span>Price</span>
-                      {sortField === 'price' && <span>{sortDirection === 'asc' ? '↑' : '↓'}</span>}
-                    </div>
-                  </th>
-                )}
-                {config.fields.includes('change') && (
-                  <th
-                    className={`text-right py-3 px-4 font-semibold text-gray-700 dark:text-gray-300 ${
-                      isSortable ? 'cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-700' : ''
-                    }`}
-                    onClick={() => handleSort('change')}
-                  >
-                    <div className="flex items-center justify-end space-x-1">
-                      <span>Change</span>
-                      {sortField === 'change' && <span>{sortDirection === 'asc' ? '↑' : '↓'}</span>}
-                    </div>
-                  </th>
-                )}
-                {config.fields.includes('changePercent') && (
-                  <th
-                    className={`text-right py-3 px-4 font-semibold text-gray-700 dark:text-gray-300 ${
-                      isSortable ? 'cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-700' : ''
-                    }`}
-                    onClick={() => handleSort('changePercent')}
-                  >
-                    <div className="flex items-center justify-end space-x-1">
-                      <span>Change %</span>
-                      {sortField === 'changePercent' && (
-                        <span>{sortDirection === 'asc' ? '↑' : '↓'}</span>
+        <div className="overflow-x-auto -mx-4 sm:mx-0">
+          <div className="inline-block min-w-full align-middle">
+            <div className="overflow-hidden">
+              <table className="min-w-full w-full">
+                <thead>
+                  <tr className="border-b border-gray-200 dark:border-gray-700">
+                    {config.fields.includes('symbol') && (
+                      <th
+                        className={`text-left py-3 px-4 font-semibold text-gray-700 dark:text-gray-300 ${
+                          isSortable ? 'cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-700' : ''
+                        }`}
+                        onClick={() => handleSort('symbol')}
+                      >
+                        <div className="flex items-center space-x-1">
+                          <span>RIC</span>
+                          {sortField === 'symbol' && (
+                            <span>{sortDirection === 'asc' ? '↑' : '↓'}</span>
+                          )}
+                        </div>
+                      </th>
+                    )}
+                    {config.fields.includes('name') && (
+                      <th className="text-left py-3 px-4 font-semibold text-gray-700 dark:text-gray-300">
+                        Name
+                      </th>
+                    )}
+                    {config.fields.includes('price') && (
+                      <th
+                        className={`text-right py-3 px-4 font-semibold text-gray-700 dark:text-gray-300 ${
+                          isSortable ? 'cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-700' : ''
+                        }`}
+                        onClick={() => handleSort('price')}
+                      >
+                        <div className="flex items-center justify-end space-x-1">
+                          <span>Price</span>
+                          {sortField === 'price' && (
+                            <span>{sortDirection === 'asc' ? '↑' : '↓'}</span>
+                          )}
+                        </div>
+                      </th>
+                    )}
+                    {config.fields.includes('change') && (
+                      <th
+                        className={`text-right py-3 px-4 font-semibold text-gray-700 dark:text-gray-300 ${
+                          isSortable ? 'cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-700' : ''
+                        }`}
+                        onClick={() => handleSort('change')}
+                      >
+                        <div className="flex items-center justify-end space-x-1">
+                          <span>Change</span>
+                          {sortField === 'change' && (
+                            <span>{sortDirection === 'asc' ? '↑' : '↓'}</span>
+                          )}
+                        </div>
+                      </th>
+                    )}
+                    {config.fields.includes('changePercent') && (
+                      <th
+                        className={`text-right py-3 px-4 font-semibold text-gray-700 dark:text-gray-300 ${
+                          isSortable ? 'cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-700' : ''
+                        }`}
+                        onClick={() => handleSort('changePercent')}
+                      >
+                        <div className="flex items-center justify-end space-x-1">
+                          <span>Change %</span>
+                          {sortField === 'changePercent' && (
+                            <span>{sortDirection === 'asc' ? '↑' : '↓'}</span>
+                          )}
+                        </div>
+                      </th>
+                    )}
+                    {config.fields.includes('volume') && (
+                      <th
+                        className={`text-right py-3 px-4 font-semibold text-gray-700 dark:text-gray-300 ${
+                          isSortable ? 'cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-700' : ''
+                        }`}
+                        onClick={() => handleSort('volume')}
+                      >
+                        <div className="flex items-center justify-end space-x-1">
+                          <span>Volume</span>
+                          {sortField === 'volume' && (
+                            <span>{sortDirection === 'asc' ? '↑' : '↓'}</span>
+                          )}
+                        </div>
+                      </th>
+                    )}
+                  </tr>
+                </thead>
+                <tbody>
+                  {paginatedData.map((stock, index) => (
+                    <tr
+                      key={stock.symbol + index}
+                      className="border-b border-gray-100 dark:border-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
+                    >
+                      {config.fields.includes('symbol') && (
+                        <td className="py-3 px-4 font-medium text-gray-900 dark:text-white">
+                          {stock.symbol}
+                        </td>
                       )}
-                    </div>
-                  </th>
-                )}
-                {config.fields.includes('volume') && (
-                  <th
-                    className={`text-right py-3 px-4 font-semibold text-gray-700 dark:text-gray-300 ${
-                      isSortable ? 'cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-700' : ''
-                    }`}
-                    onClick={() => handleSort('volume')}
-                  >
-                    <div className="flex items-center justify-end space-x-1">
-                      <span>Volume</span>
-                      {sortField === 'volume' && <span>{sortDirection === 'asc' ? '↑' : '↓'}</span>}
-                    </div>
-                  </th>
-                )}
-              </tr>
-            </thead>
-            <tbody>
-              {paginatedData.map((stock, index) => (
-                <tr
-                  key={stock.symbol + index}
-                  className="border-b border-gray-100 dark:border-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
-                >
-                  {config.fields.includes('symbol') && (
-                    <td className="py-3 px-4 font-medium text-gray-900 dark:text-white">
-                      {stock.symbol}
-                    </td>
-                  )}
-                  {config.fields.includes('name') && (
-                    <td className="py-3 px-4 text-gray-600 dark:text-gray-400">{stock.name}</td>
-                  )}
-                  {config.fields.includes('price') && (
-                    <td className="py-3 px-4 text-right font-medium text-gray-900 dark:text-white">
-                      {formatCurrency(stock.price, currency)}
-                    </td>
-                  )}
-                  {config.fields.includes('change') && (
-                    <td
-                      className={`py-3 px-4 text-right font-medium ${
-                        stock.change >= 0
-                          ? 'text-green-600 dark:text-green-400'
-                          : 'text-red-600 dark:text-red-400'
-                      }`}
-                    >
-                      {formatCurrency(stock.change, currency)}
-                    </td>
-                  )}
-                  {config.fields.includes('changePercent') && (
-                    <td
-                      className={`py-3 px-4 text-right font-medium ${
-                        stock.changePercent >= 0
-                          ? 'text-green-600 dark:text-green-400'
-                          : 'text-red-600 dark:text-red-400'
-                      }`}
-                    >
-                      {formatPercentage(stock.changePercent)}
-                    </td>
-                  )}
-                  {config.fields.includes('volume') && (
-                    <td className="py-3 px-4 text-right text-gray-600 dark:text-gray-400">
-                      {stock.volume ? formatLargeNumber(stock.volume) : '-'}
-                    </td>
-                  )}
-                </tr>
-              ))}
-            </tbody>
-          </table>
+                      {config.fields.includes('name') && (
+                        <td className="py-3 px-4 text-gray-600 dark:text-gray-400">{stock.name}</td>
+                      )}
+                      {config.fields.includes('price') && (
+                        <td className="py-3 px-4 text-right font-medium text-gray-900 dark:text-white">
+                          {formatCurrency(stock.price, currency)}
+                        </td>
+                      )}
+                      {config.fields.includes('change') && (
+                        <td
+                          className={`py-3 px-4 text-right font-medium ${
+                            stock.change >= 0
+                              ? 'text-green-600 dark:text-green-400'
+                              : 'text-red-600 dark:text-red-400'
+                          }`}
+                        >
+                          {formatCurrency(stock.change, currency)}
+                        </td>
+                      )}
+                      {config.fields.includes('changePercent') && (
+                        <td
+                          className={`py-3 px-4 text-right font-medium ${
+                            stock.changePercent >= 0
+                              ? 'text-green-600 dark:text-green-400'
+                              : 'text-red-600 dark:text-red-400'
+                          }`}
+                        >
+                          {formatPercentage(stock.changePercent)}
+                        </td>
+                      )}
+                      {config.fields.includes('volume') && (
+                        <td className="py-3 px-4 text-right text-gray-600 dark:text-gray-400">
+                          {stock.volume ? formatLargeNumber(stock.volume) : '-'}
+                        </td>
+                      )}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
         </div>
 
         {isPaginationEnabled && totalPages > 1 && (
-          <div className="flex items-center justify-between mt-4 pt-4 border-t border-gray-200 dark:border-gray-700">
-            <div className="text-sm text-gray-600 dark:text-gray-400">
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-3 mt-4 pt-4 border-t border-gray-200 dark:border-gray-700">
+            <div className="text-xs sm:text-sm text-gray-600 dark:text-gray-400 text-center sm:text-left">
               Showing {(currentPage - 1) * config.itemsPerPage + 1} to{' '}
               {Math.min(currentPage * config.itemsPerPage, sortedData.length)} of{' '}
               {sortedData.length} results
@@ -719,7 +731,7 @@ export const TableWidget = ({
               >
                 Previous
               </button>
-              <span className="text-sm text-gray-600 dark:text-gray-400">
+              <span className="text-xs sm:text-sm text-gray-600 dark:text-gray-400 whitespace-nowrap">
                 Page {currentPage} of {totalPages}
               </span>
               <button

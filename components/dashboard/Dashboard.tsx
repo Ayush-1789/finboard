@@ -425,19 +425,19 @@ export const Dashboard = () => {
 
   return (
     <div className="min-h-screen bg-transparent">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
-        <div className="rounded-2xl bg-white/70 dark:bg-slate-900/60 backdrop-blur-xl ring-1 ring-black/5 dark:ring-white/10 p-6 md:p-8 mb-8 shadow-xl shadow-black/5">
-          <div className="flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10">
+        <div className="rounded-2xl bg-white/70 dark:bg-slate-900/60 backdrop-blur-xl ring-1 ring-black/5 dark:ring-white/10 p-4 sm:p-6 md:p-8 mb-6 sm:mb-8 shadow-xl shadow-black/5">
+          <div className="flex flex-col gap-4 sm:gap-6 md:flex-row md:items-center md:justify-between">
             <div>
-              <h2 className="text-3xl font-semibold text-slate-900 dark:text-white tracking-tight">
+              <h2 className="text-2xl sm:text-3xl font-semibold text-slate-900 dark:text-white tracking-tight">
                 My Dashboard
               </h2>
-              <p className="text-slate-600 dark:text-slate-300 mt-2">
+              <p className="text-sm sm:text-base text-slate-600 dark:text-slate-300 mt-1 sm:mt-2">
                 Build a live finance workspace with tailored widgets.
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="flex flex-wrap items-center gap-2 sm:gap-3">
               <Button variant="secondary" size="sm" onClick={handleExport}>
                 Export
               </Button>
@@ -456,32 +456,33 @@ export const Dashboard = () => {
           </div>
         </div>
 
-        <div className="mb-8">
-          <div className="flex items-center justify-between mb-4">
-            <h3 className="text-lg font-semibold text-slate-900 dark:text-white">
+        <div className="mb-6 sm:mb-8">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4">
+            <h3 className="text-base sm:text-lg font-semibold text-slate-900 dark:text-white">
               Dashboard Templates
             </h3>
             <span className="text-xs text-slate-500 dark:text-slate-400">
               Apply a prebuilt layout in one click
             </span>
           </div>
-          <div className="grid gap-4 md:grid-cols-3 items-stretch">
+          <div className="grid gap-3 sm:gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 items-stretch">
             {dashboardTemplates.map((template) => (
               <div
                 key={template.id}
-                className="rounded-2xl border border-slate-200/70 dark:border-slate-700/70 bg-white/70 dark:bg-slate-900/60 p-5 shadow-sm h-full flex flex-col"
+                className="rounded-2xl border border-slate-200/70 dark:border-slate-700/70 bg-white/70 dark:bg-slate-900/60 p-4 sm:p-5 shadow-sm h-full flex flex-col"
               >
-                <h4 className="text-base font-semibold text-slate-900 dark:text-white">
+                <h4 className="text-sm sm:text-base font-semibold text-slate-900 dark:text-white">
                   {template.name}
                 </h4>
-                <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
+                <p className="mt-2 text-xs sm:text-sm text-slate-600 dark:text-slate-300 line-clamp-2">
                   {template.description}
                 </p>
-                <div className="mt-auto pt-4">
+                <div className="mt-auto pt-3 sm:pt-4">
                   <Button
                     variant="secondary"
                     size="sm"
                     onClick={() => handleApplyTemplate(template.id)}
+                    className="w-full sm:w-auto"
                   >
                     Use Template
                   </Button>
@@ -492,10 +493,10 @@ export const Dashboard = () => {
         </div>
 
         {safeWidgets.length === 0 ? (
-          <div className="bg-white/80 dark:bg-slate-900/70 backdrop-blur-xl rounded-2xl shadow-xl ring-1 ring-black/5 dark:ring-white/10 p-12">
+          <div className="bg-white/80 dark:bg-slate-900/70 backdrop-blur-xl rounded-2xl shadow-xl ring-1 ring-black/5 dark:ring-white/10 p-8 sm:p-12">
             <div className="text-center">
               <svg
-                className="mx-auto h-12 w-12 text-slate-400 dark:text-slate-500"
+                className="mx-auto h-10 w-10 sm:h-12 sm:w-12 text-slate-400 dark:text-slate-500"
                 fill="none"
                 stroke="currentColor"
                 viewBox="0 0 24 24"
@@ -507,13 +508,17 @@ export const Dashboard = () => {
                   d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"
                 />
               </svg>
-              <h3 className="mt-4 text-lg font-semibold text-slate-900 dark:text-white">
+              <h3 className="mt-4 text-base sm:text-lg font-semibold text-slate-900 dark:text-white">
                 No widgets yet
               </h3>
-              <p className="mt-2 text-slate-600 dark:text-slate-300">
+              <p className="mt-2 text-sm sm:text-base text-slate-600 dark:text-slate-300">
                 Get started by adding your first widget to the dashboard
               </p>
-              <Button variant="primary" onClick={() => setIsAddModalOpen(true)} className="mt-6">
+              <Button
+                variant="primary"
+                onClick={() => setIsAddModalOpen(true)}
+                className="mt-4 sm:mt-6 w-full sm:w-auto"
+              >
                 Add Your First Widget
               </Button>
             </div>
@@ -570,33 +575,42 @@ export const Dashboard = () => {
       />
 
       {showImportModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div
             className="absolute inset-0 bg-black/30 backdrop-blur-md"
             onClick={() => setShowImportModal(false)}
           />
-          <div className="relative bg-white dark:bg-gray-800 rounded-lg shadow-xl max-w-lg w-full mx-4 p-6">
-            <h2 className="text-xl font-semibold text-gray-900 dark:text-white mb-4">
+          <div className="relative bg-white dark:bg-gray-800 rounded-lg shadow-xl max-w-lg w-full p-4 sm:p-6 max-h-[90vh] overflow-y-auto">
+            <h2 className="text-lg sm:text-xl font-semibold text-gray-900 dark:text-white mb-3 sm:mb-4">
               Import Configuration
             </h2>
-            <p className="text-sm text-gray-600 dark:text-gray-400 mb-3">
+            <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-400 mb-3">
               Paste your exported configuration JSON or load a sample to get started.
             </p>
             <textarea
-              className="w-full h-64 px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-700 dark:text-white font-mono text-sm"
+              className="w-full h-48 sm:h-64 px-3 sm:px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-700 dark:text-white font-mono text-xs sm:text-sm"
               placeholder="Paste your configuration JSON here..."
               value={importText}
               onChange={(e) => setImportText(e.target.value)}
             />
-            <div className="flex justify-between items-center mt-4">
-              <Button variant="secondary" size="sm" onClick={handleLoadSample}>
+            <div className="flex flex-col sm:flex-row justify-between items-stretch sm:items-center gap-3 mt-4">
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={handleLoadSample}
+                className="w-full sm:w-auto"
+              >
                 Load Sample
               </Button>
-              <div className="flex gap-3">
-                <Button variant="secondary" onClick={() => setShowImportModal(false)}>
+              <div className="flex flex-col-reverse sm:flex-row gap-2 sm:gap-3">
+                <Button
+                  variant="secondary"
+                  onClick={() => setShowImportModal(false)}
+                  className="flex-1 sm:flex-initial"
+                >
                   Cancel
                 </Button>
-                <Button variant="primary" onClick={handleImport}>
+                <Button variant="primary" onClick={handleImport} className="flex-1 sm:flex-initial">
                   Import
                 </Button>
               </div>

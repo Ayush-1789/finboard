@@ -457,7 +457,7 @@ export const FinanceCardWidget = ({
         )}
 
         {config.layout === 'grid' && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {data.map((stock, index) => renderStockCard(stock, index))}
           </div>
         )}

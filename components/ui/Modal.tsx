@@ -44,7 +44,7 @@ export const Modal = ({ isOpen, onClose, title, children, size = 'md' }: ModalPr
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6">
       <div
         className={cn(
           'absolute inset-0 bg-black/30 backdrop-blur-md transition-all duration-200 ease-out',
@@ -58,15 +58,17 @@ export const Modal = ({ isOpen, onClose, title, children, size = 'md' }: ModalPr
         aria-modal="true"
         aria-labelledby="modal-title"
         className={cn(
-          'relative bg-white dark:bg-gray-800 rounded-lg shadow-xl w-full mx-4',
-          'max-h-[90vh] overflow-hidden flex flex-col',
+          'relative bg-white dark:bg-gray-800 rounded-lg shadow-xl w-full',
+          'max-h-[90vh] sm:max-h-[85vh] overflow-hidden flex flex-col',
           'transform transition-all duration-200 ease-out',
           animateIn ? 'opacity-100 translate-y-0 scale-100' : 'opacity-0 translate-y-2 scale-95',
           sizeClasses[size]
         )}
       >
-        <div className="flex items-center justify-between px-6 py-4 border-b border-gray-200 dark:border-gray-700">
-          <h2 className="text-xl font-semibold text-gray-900 dark:text-white">{title}</h2>
+        <div className="flex items-center justify-between px-4 sm:px-6 py-3 sm:py-4 border-b border-gray-200 dark:border-gray-700">
+          <h2 className="text-lg sm:text-xl font-semibold text-gray-900 dark:text-white">
+            {title}
+          </h2>
           <button
             onClick={onClose}
             aria-label="Close modal"
@@ -84,7 +86,7 @@ export const Modal = ({ isOpen, onClose, title, children, size = 'md' }: ModalPr
           </button>
         </div>
 
-        <div className="px-6 py-4 overflow-y-auto flex-1">{children}</div>
+        <div className="px-4 sm:px-6 py-4 overflow-y-auto flex-1">{children}</div>
       </div>
     </div>
   );
