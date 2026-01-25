@@ -1,17 +1,17 @@
 'use client';
 
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useWebSocketMultiSubscription } from '@/hooks/useWebSocket';
 import type { StockData } from '@/types/api';
 import type { FinanceCardConfig, WidgetConfig } from '@/types/widget';
 import { dataService } from '@/lib/api/dataService';
 import { useDataSourceStore } from '@/lib/store/dataSourceStore';
 import { isRateLimitError } from '@/lib/utils/apiErrors';
-import { Notice } from '../ui/Notice';
 import { Card, CardHeader, CardTitle, CardContent } from '../ui/Card';
 import { LoadingCard } from '../ui/Loading';
 import { ErrorDisplay } from '../ui/ErrorDisplay';
 import { formatCurrency, formatPercentage, formatLargeNumber } from '@/lib/utils/formatters';
+import { DataSourceBadge } from '../ui/DataSourceBadge';
 
 interface FinanceCardWidgetProps {
   title: string;
@@ -41,14 +41,38 @@ export const FinanceCardWidget = ({
   const [data, setData] = useState<StockData[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [rateLimited, setRateLimited] = useState(false);
   const [lastUpdated, setLastUpdated] = useState<number | null>(null);
+  const isFirstLoad = useRef(true);
 
-  // WebSocket real-time updates
-  const useRealtime = refreshInterval > 0;
-  const symbols = useMemo(() => data.map(stock => stock.symbol), [data]);
+  // WebSocket real-time updates - only when source is 'websocket'
+  // Note: refreshInterval doesn't apply to WebSocket (it's always real-time)
+  const useRealtime = source === 'websocket';
+
+  // Use a stable reference for symbols to prevent unnecessary resubscriptions
+  const symbolsRef = useRef<string[]>([]);
+  const symbols = useMemo(() => {
+    const newSymbols = data.map((stock) => stock.symbol);
+    const symbolsStr = newSymbols.join(',');
+    const prevSymbolsStr = symbolsRef.current.join(',');
+
+    // Only update if symbols actually changed
+    if (symbolsStr !== prevSymbolsStr) {
+      symbolsRef.current = newSymbols;
+    }
+
+    return symbolsRef.current;
+  }, [data]);
+
+  const handleWebSocketError = useCallback((symbol: string, error: string) => {
+    console.error(`[FinanceCardWidget] WebSocket error for ${symbol}:`, error);
+    setError(error);
+  }, []);
+
   const { dataMap: realtimeDataMap, lastUpdate } = useWebSocketMultiSubscription<StockData>(
     useRealtime ? symbols : [],
-    useRealtime && symbols.length > 0
+    useRealtime,
+    handleWebSocketError
   );
 
   // Update card data when real-time data arrives
@@ -66,9 +90,49 @@ export const FinanceCardWidget = ({
   }, [realtimeDataMap, lastUpdate]);
 
   const loadData = useCallback(async () => {
-    try {
-      setLoading(true);
+    // For WebSocket source, set up default symbols to subscribe to
+    if (source === 'websocket') {
+      setLoading(false);
       setError(null);
+
+      // Set default symbols based on market and card type
+      let defaultSymbols: string[];
+
+      if (market === 'in') {
+        defaultSymbols = ['RELIANCE.BSE', 'TCS.BSE', 'INFY.BSE', 'HDFCBANK.BSE', 'ICICIBANK.BSE'];
+      } else {
+        defaultSymbols = ['AAPL', 'GOOGL', 'MSFT', 'AMZN', 'TSLA'];
+      }
+
+      // Limit based on card type
+      const limit = config.cardType === 'financial' ? 3 : 5;
+      defaultSymbols = defaultSymbols.slice(0, limit);
+
+      // Create placeholder data with symbols so WebSocket can subscribe
+      const placeholderData = defaultSymbols.map((symbol) => ({
+        symbol,
+        name: symbol.replace(/\.(BSE|NSE)$/, ''),
+        price: 0,
+        change: 0,
+        changePercent: 0,
+        volume: 0,
+        high: 0,
+        low: 0,
+        open: 0,
+        close: 0,
+      }));
+
+      setData(placeholderData);
+      return;
+    }
+
+    try {
+      // Only show loading screen on initial load
+      if (isFirstLoad.current) {
+        setLoading(true);
+      }
+      setError(null);
+      setRateLimited(false);
 
       let stocks: StockData[];
 
@@ -91,8 +155,15 @@ export const FinanceCardWidget = ({
 
       setData(stocks);
       setLastUpdated(Date.now());
+      isFirstLoad.current = false;
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load data');
+      const isRateLimited = isRateLimitError(err);
+      setRateLimited(isRateLimited);
+      if (isRateLimited) {
+        setError('API rate limit reached.');
+      } else {
+        setError(err instanceof Error ? err.message : 'Failed to load data');
+      }
     } finally {
       setLoading(false);
     }
@@ -101,6 +172,17 @@ export const FinanceCardWidget = ({
   useEffect(() => {
     loadData();
   }, [loadData]);
+
+  // Auto-refresh for API sources (not WebSocket)
+  useEffect(() => {
+    if (source === 'websocket' || refreshInterval === 0) return;
+
+    const interval = setInterval(() => {
+      loadData();
+    }, refreshInterval);
+
+    return () => clearInterval(interval);
+  }, [source, refreshInterval, loadData]);
 
   const lastUpdatedText = lastUpdated
     ? new Date(lastUpdated).toLocaleTimeString([], {
@@ -111,7 +193,76 @@ export const FinanceCardWidget = ({
     : '—';
 
   if (loading) return <LoadingCard />;
-  if (error) return <ErrorDisplay message={error} onRetry={loadData} />;
+  if (error) return <ErrorDisplay message={error} onRetry={loadData} rateLimited={rateLimited} />;
+
+  // For WebSocket source, check if connected
+  if (source === 'websocket') {
+    const wsConnected = useDataSourceStore.getState().websocketConnected;
+
+    // Show disconnected message if not connected and data has zero values (placeholder data)
+    if (!wsConnected && data.length > 0 && data.every((stock) => stock.price === 0)) {
+      return (
+        <Card className="border-gray-200 dark:border-gray-700">
+          <CardContent>
+            <div className="flex flex-col items-center justify-center py-8 text-center">
+              <div className="text-gray-400 dark:text-gray-500 mb-4">
+                <svg
+                  className="w-12 h-12 mx-auto"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M18.364 5.636a9 9 0 010 12.728m0 0l-2.829-2.829m2.829 2.829L21 21M15.536 8.464a5 5 0 010 7.072m0 0l-2.829-2.829m-4.243 2.829a4.978 4.978 0 01-1.414-2.83m-1.414 5.658a9 9 0 01-2.167-9.238m7.824 2.167a1 1 0 111.414 1.414m-1.414-1.414L3 3m8.293 8.293l1.414 1.414"
+                  />
+                </svg>
+              </div>
+              <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-2">
+                WebSocket Disconnected
+              </h3>
+              <p className="text-gray-600 dark:text-gray-400">
+                Connect to WebSocket in the header to receive live data
+              </p>
+            </div>
+          </CardContent>
+        </Card>
+      );
+    }
+
+    // Show waiting message if no data at all
+    if (data.length === 0) {
+      return (
+        <Card className="border-blue-200 dark:border-blue-900">
+          <CardContent>
+            <div className="flex flex-col items-center justify-center py-8 text-center">
+              <div className="text-blue-600 dark:text-blue-400 mb-4">
+                <svg
+                  className="w-12 h-12 mx-auto"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M13 10V3L4 14h7v7l9-11h-7z"
+                  />
+                </svg>
+              </div>
+              <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-2">
+                Waiting for Data
+              </h3>
+              <p className="text-gray-600 dark:text-gray-400">Waiting for WebSocket data...</p>
+            </div>
+          </CardContent>
+        </Card>
+      );
+    }
+  }
 
   const renderStockCard = (stock: StockData, index: number) => (
     <div
@@ -193,7 +344,10 @@ export const FinanceCardWidget = ({
     <Card>
       <CardHeader className="flex flex-row items-center justify-between">
         <div className="min-w-0">
-          <CardTitle>{title}</CardTitle>
+          <div className="flex items-center gap-2">
+            <CardTitle>{title}</CardTitle>
+            <DataSourceBadge />
+          </div>
           {widgetConfig?.description && (
             <p className="mt-0.5 text-sm text-gray-500 dark:text-gray-400">
               {widgetConfig.description}

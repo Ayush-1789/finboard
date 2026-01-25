@@ -53,6 +53,19 @@ export async function GET(request: Request) {
       json = { raw: text };
     }
 
+    // If upstream returns 429, include a clear error message
+    if (upstream.status === 429) {
+      const responseData = typeof json === 'object' && json !== null ? json : {};
+      return NextResponse.json(
+        {
+          error: 'API rate limit exceeded',
+          message: 'Indian API rate limit reached. Please try again later or switch to Mock data.',
+          ...responseData,
+        },
+        { status: 429 }
+      );
+    }
+
     return NextResponse.json(json, { status: upstream.status });
   } catch (error) {
     clearTimeout(timeoutId);

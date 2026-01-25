@@ -60,6 +60,11 @@ class ApiClient {
           message: error.message,
           code: error.code,
           statusCode: error.response?.status,
+          response: error.response
+            ? {
+                data: error.response.data,
+              }
+            : undefined,
         };
         return Promise.reject(apiError);
       }

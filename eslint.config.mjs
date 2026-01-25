@@ -14,6 +14,10 @@ const eslintConfig = defineConfig([
     'out/**',
     'build/**',
     'next-env.d.ts',
+    // Ignore server and script files that use CommonJS
+    'server/**',
+    'scripts/**',
+    'test-production-ws.js',
   ]),
 ]);
 

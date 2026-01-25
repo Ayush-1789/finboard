@@ -25,6 +25,9 @@ export interface ApiError {
   message: string;
   code?: string;
   statusCode?: number;
+  response?: {
+    data?: unknown;
+  };
 }
 
 export interface ApiConfig {
