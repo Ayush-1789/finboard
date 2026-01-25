@@ -1,6 +1,7 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useWebSocketMultiSubscription } from '@/hooks/useWebSocket';
 import type { StockData } from '@/types/api';
 import type { TableConfig, WidgetConfig } from '@/types/widget';
 import { dataService } from '@/lib/api/dataService';
@@ -42,7 +43,6 @@ export const TableWidget = ({
   const [data, setData] = useState<StockData[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [rateLimited, setRateLimited] = useState(false);
   const [lastUpdated, setLastUpdated] = useState<number | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [filterField, setFilterField] = useState<string>(config.fields?.[0] ?? 'symbol');
@@ -54,37 +54,45 @@ export const TableWidget = ({
   const [sortField, setSortField] = useState<keyof StockData>('symbol');
   const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc');
 
-  useEffect(() => {
-    loadData();
-    if (refreshInterval > 0) {
-      const interval = setInterval(loadData, refreshInterval);
-      return () => clearInterval(interval);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [source, refreshInterval, market]);
+  // WebSocket real-time updates
+  const useRealtime = refreshInterval > 0;
+  const symbols = useMemo(() => data.map(stock => stock.symbol), [data]);
+  const { dataMap: realtimeDataMap, lastUpdate } = useWebSocketMultiSubscription<StockData>(
+    useRealtime ? symbols : [],
+    useRealtime && symbols.length > 0
+  );
 
-  const loadData = async () => {
+  // Update table data when real-time data arrives
+  useEffect(() => {
+    if (!lastUpdate || realtimeDataMap.size === 0) return;
+
+    setData((prevData) => {
+      return prevData.map((stock) => {
+        const realtimeData = realtimeDataMap.get(stock.symbol);
+        return realtimeData ? { ...stock, ...realtimeData } : stock;
+      });
+    });
+
+    setLastUpdated(lastUpdate);
+  }, [realtimeDataMap, lastUpdate]);
+
+  const loadData = useCallback(async () => {
     try {
       setLoading(true);
       setError(null);
-      setRateLimited(false);
       const stocks = await dataService.getStockList(50, source, market);
       setData(stocks);
       setLastUpdated(Date.now());
     } catch (err) {
-      const rateLimited = isRateLimitError(err);
-      setRateLimited(rateLimited);
-      if (rateLimited) {
-        const fallback = await dataService.getStockList(50, 'mock', market);
-        setData(fallback);
-        setLastUpdated(Date.now());
-      } else {
-        setError(err instanceof Error ? err.message : 'Failed to load data');
-      }
+      setError(err instanceof Error ? err.message : 'Failed to load data');
     } finally {
       setLoading(false);
     }
-  };
+  }, [source, market]);
+
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
 
   const lastUpdatedText = lastUpdated
     ? new Date(lastUpdated).toLocaleTimeString([], {
@@ -271,7 +279,7 @@ export const TableWidget = ({
   );
 
   if (loading) return <LoadingCard />;
-  if (error && !rateLimited) return <ErrorDisplay message={error} onRetry={loadData} />;
+  if (error) return <ErrorDisplay message={error} onRetry={loadData} />;
 
   return (
     <Card>
@@ -331,14 +339,6 @@ export const TableWidget = ({
       </CardHeader>
 
       <CardContent>
-        {rateLimited && (
-          <Notice
-            tone="info"
-            title="Using demo data"
-            description="API rate limit reached. Showing demo data instead. Your real data will load on the next refresh."
-            className="mb-4"
-          />
-        )}
         {isSearchEnabled && (
           <div className="mb-4">
             <Input

@@ -1,0 +1,29 @@
+# Files to ignore during Render deployment
+
+# Development files
+.env.local
+.env.development
+
+# Next.js files (not needed for WebSocket server)
+.next/
+out/
+
+# Testing
+test-websocket.js
+demo-websocket.sh
+
+# Documentation (optional - remove if you want docs deployed)
+*.md
+!README.md
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+npm-debug.log*

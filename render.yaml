@@ -1,0 +1,21 @@
+# Render.com deployment configuration for WebSocket server
+services:
+  - type: web
+    name: finboard-websocket
+    env: node
+    region: oregon
+    plan: free
+    buildCommand: npm install
+    startCommand: node server/websocket-server.js
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: WS_PORT
+        value: 10000
+      - key: ALPHA_VANTAGE_API_KEY
+        sync: false
+      - key: INDIANAPI_STOCK_API_KEY
+        sync: false
+      - key: USE_DEMO_MODE
+        value: true
+    healthCheckPath: /health
