@@ -11,6 +11,7 @@ import type {
   ChartConfig,
   ChartInterval,
 } from '@/types/widget';
+import { toast } from '@/lib/utils/toast';
 
 interface Field {
   key: string;
@@ -114,11 +115,12 @@ export function ConfigModal({ isOpen, onClose, widgetType, config, onSave }: Con
     // Prevent saving with no fields selected
     const currentFields = getActiveFields();
     if (currentFields.length === 0) {
-      alert('Please select at least one field to display.');
+      toast.warning('No fields selected', 'Please select at least one field to display');
       return;
     }
     onSave(localConfig);
     onClose();
+    toast.success('Widget updated', 'Your changes have been saved successfully');
   };
 
   const visibleFields = getActiveFields();
