@@ -28,6 +28,10 @@ export async function GET(request: Request) {
 
   const upstreamUrl = `${BASE_URL}${normalizedPath}?${forwardParams.toString()}`;
 
+  // Create AbortController for timeout handling
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 10000); // 10 second timeout
+
   try {
     const upstream = await fetch(upstreamUrl, {
       headers: {
@@ -36,7 +40,10 @@ export async function GET(request: Request) {
       },
       // Avoid caching surprises in dev.
       cache: 'no-store',
+      signal: controller.signal,
     });
+
+    clearTimeout(timeoutId);
 
     const text = await upstream.text();
     let json: unknown;
@@ -48,6 +55,16 @@ export async function GET(request: Request) {
 
     return NextResponse.json(json, { status: upstream.status });
   } catch (error) {
+    clearTimeout(timeoutId);
+
+    // Handle timeout errors specifically
+    if (error instanceof Error && error.name === 'AbortError') {
+      return NextResponse.json(
+        { error: 'Request timeout: upstream API did not respond in time' },
+        { status: 504 }
+      );
+    }
+
     return NextResponse.json(
       { error: error instanceof Error ? error.message : 'Upstream request failed' },
       { status: 502 }

@@ -81,28 +81,32 @@ export const FinanceCardWidget = ({
       setData(stocks);
       setLastUpdated(Date.now());
     } catch (err) {
-      const rateLimited = isRateLimitError(err);
-      setRateLimited(rateLimited);
+      const isRateLimited = isRateLimitError(err);
+      setRateLimited(isRateLimited);
       if (rateLimited) {
-        let fallback: StockData[];
-        switch (config.cardType) {
-          case 'gainers':
-            fallback = await dataService.getTopGainers('mock', market);
-            break;
-          case 'watchlist':
-            fallback = await dataService.getStockList(5, 'mock', market);
-            break;
-          case 'performance':
-            fallback = await dataService.getTopGainers('mock', market);
-            break;
-          case 'financial':
-            fallback = await dataService.getStockList(3, 'mock', market);
-            break;
-          default:
-            fallback = await dataService.getStockList(5, 'mock', market);
+        try {
+          let fallback: StockData[];
+          switch (config.cardType) {
+            case 'gainers':
+              fallback = await dataService.getTopGainers('mock', market);
+              break;
+            case 'watchlist':
+              fallback = await dataService.getStockList(5, 'mock', market);
+              break;
+            case 'performance':
+              fallback = await dataService.getTopGainers('mock', market);
+              break;
+            case 'financial':
+              fallback = await dataService.getStockList(3, 'mock', market);
+              break;
+            default:
+              fallback = await dataService.getStockList(5, 'mock', market);
+          }
+          setData(fallback);
+          setLastUpdated(Date.now());
+        } catch {
+          setError('Failed to load demo data');
         }
-        setData(fallback);
-        setLastUpdated(Date.now());
       } else {
         setError(err instanceof Error ? err.message : 'Failed to load data');
       }

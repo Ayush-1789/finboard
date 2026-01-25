@@ -67,13 +67,30 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center">
-      <div className="absolute inset-0 bg-black/30 backdrop-blur-md" onClick={onCancel} />
-      <div className="relative bg-white dark:bg-gray-800 rounded-xl shadow-xl max-w-md w-full mx-4 p-6">
+      <div
+        className="absolute inset-0 bg-black/30 backdrop-blur-md"
+        onClick={onCancel}
+        aria-hidden="true"
+      />
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="confirm-dialog-title"
+        aria-describedby="confirm-dialog-message"
+        className="relative bg-white dark:bg-gray-800 rounded-xl shadow-xl max-w-md w-full mx-4 p-6"
+      >
         <div className="flex items-start gap-4">
           <div className={`flex-shrink-0 ${iconColors[type]}`}>{icons[type]}</div>
           <div className="flex-1 min-w-0">
-            <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-2">{title}</h3>
-            <p className="text-sm text-gray-600 dark:text-gray-400">{message}</p>
+            <h3
+              id="confirm-dialog-title"
+              className="text-lg font-semibold text-gray-900 dark:text-white mb-2"
+            >
+              {title}
+            </h3>
+            <p id="confirm-dialog-message" className="text-sm text-gray-600 dark:text-gray-400">
+              {message}
+            </p>
           </div>
         </div>
         <div className="flex gap-3 mt-6">

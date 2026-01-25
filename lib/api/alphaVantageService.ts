@@ -12,7 +12,7 @@ class AlphaVantageService {
   private readonly MIN_REQUEST_INTERVAL = 1100; // 1.1 seconds to be safe
 
   constructor() {
-    this.client = new ApiClient(BASE_URL, API_KEY);
+    this.client = new ApiClient(BASE_URL, API_KEY, 10000, true); // true = API key in params
   }
 
   private async queueRequest<T>(requestFn: () => Promise<T>): Promise<T> {
@@ -54,6 +54,12 @@ class AlphaVantageService {
     }
 
     this.isProcessing = false;
+
+    // Re-check queue in case new requests were added during the window
+    // between loop finishing and isProcessing being set to false
+    if (this.requestQueue.length > 0) {
+      this.processQueue();
+    }
   }
 
   private assertApiResponse(data: unknown) {
@@ -70,10 +76,23 @@ class AlphaVantageService {
     if (response['Note'] || response['Information']) {
       const message = String(response['Note'] || response['Information']);
       // Alpha Vantage returns Information field for rate limits
-      if (message.includes('per second') || message.includes('sparingly')) {
+      // Only treat as rate limit if it explicitly mentions rate limiting
+      if (
+        message.includes('rate limit') ||
+        message.includes('per second') ||
+        message.includes('per minute') ||
+        message.includes('sparingly')
+      ) {
         throw new Error('API_RATE_LIMIT_PER_SECOND');
       }
-      throw new Error('API_RATE_LIMIT_DAILY');
+      if (
+        message.includes('daily') &&
+        (message.includes('limit') || message.includes('exceeded'))
+      ) {
+        throw new Error('API_RATE_LIMIT_DAILY');
+      }
+      // If it's just an informational message, log it but don't throw
+      console.warn('AlphaVantage API Note/Information:', message);
     }
   }
 
@@ -95,14 +114,14 @@ class AlphaVantageService {
       return {
         symbol: quote['01. symbol'],
         name: symbol,
-        price: parseFloat(quote['05. price']),
-        change: parseFloat(quote['09. change']),
-        changePercent: parseFloat(quote['10. change percent'].replace('%', '')),
-        volume: parseInt(quote['06. volume']),
-        high: parseFloat(quote['03. high']),
-        low: parseFloat(quote['04. low']),
-        open: parseFloat(quote['02. open']),
-        close: parseFloat(quote['08. previous close']),
+        price: parseFloat(quote['05. price']) || 0,
+        change: parseFloat(quote['09. change']) || 0,
+        changePercent: parseFloat((quote['10. change percent'] || '0').replace('%', '')),
+        volume: parseInt(quote['06. volume'], 10) || 0,
+        high: parseFloat(quote['03. high']) || 0,
+        low: parseFloat(quote['04. low']) || 0,
+        open: parseFloat(quote['02. open']) || 0,
+        close: parseFloat(quote['08. previous close']) || 0,
       };
     });
   }
@@ -121,10 +140,10 @@ class AlphaVantageService {
       const mapItem = (item: Record<string, string>) => ({
         symbol: item.ticker,
         name: item.ticker,
-        price: parseFloat(item.price),
-        change: parseFloat(item.change_amount),
-        changePercent: parseFloat(item.change_percentage.replace('%', '')),
-        volume: parseInt(item.volume),
+        price: parseFloat(item.price) || 0,
+        change: parseFloat(item.change_amount) || 0,
+        changePercent: parseFloat((item.change_percentage || '0').replace('%', '')),
+        volume: parseInt(item.volume, 10) || 0,
       });
 
       const gainers = ((data.top_gainers as Record<string, string>[]) || [])

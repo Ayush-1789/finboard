@@ -375,7 +375,8 @@ export function ConfigModal({ isOpen, onClose, widgetType, config, onSave }: Con
         <div className="pt-4 border-t border-slate-200 dark:border-slate-700">
           <h3 className="font-medium text-slate-900 dark:text-white mb-2">Refresh Interval</h3>
           <p className="text-xs text-slate-600 dark:text-slate-400 mb-3">
-            Set how often this widget refreshes its data. Minimum 10 seconds, or use 0 to turn off auto-refresh.
+            Set how often this widget refreshes its data. Minimum 10 seconds, or use 0 to turn off
+            auto-refresh.
           </p>
           <div className="relative">
             <Input

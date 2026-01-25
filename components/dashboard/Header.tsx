@@ -35,6 +35,7 @@ export const Header = () => {
             <div className="inline-flex items-center rounded-full bg-white/70 dark:bg-slate-900/70 ring-1 ring-black/5 dark:ring-white/10 p-1">
               <button
                 onClick={() => setSource('mock')}
+                aria-pressed={source === 'mock'}
                 className={`px-3 py-1 text-xs font-semibold rounded-full transition-colors ${
                   source === 'mock'
                     ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900'
@@ -45,6 +46,7 @@ export const Header = () => {
               </button>
               <button
                 onClick={() => setSource('alpha')}
+                aria-pressed={source === 'alpha'}
                 className={`px-3 py-1 text-xs font-semibold rounded-full transition-colors ${
                   source === 'alpha'
                     ? 'bg-emerald-600 text-white'

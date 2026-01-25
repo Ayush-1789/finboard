@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { WidgetConfig } from '@/types/widget';
+import type { WidgetConfig, WidgetType, Market } from '@/types/widget';
 import { storage } from '@/lib/utils/storage';
 import { generateId } from '@/lib/utils/helpers';
 
@@ -113,14 +113,128 @@ export const useWidgetStore = create<WidgetStore>((set, get) => ({
       if (!Array.isArray(parsed)) {
         throw new Error('Configuration must be an array of widgets.');
       }
-      const widgets = parsed.filter((item) => item && typeof item === 'object') as WidgetConfig[];
-      if (widgets.length === 0) {
-        throw new Error('No widgets found in configuration.');
+
+      const validWidgetTypes = new Set(['table', 'finance-card', 'chart']);
+      const usedIds = new Set<string>();
+      const validatedWidgets: WidgetConfig[] = [];
+      const errors: string[] = [];
+
+      parsed.forEach((item, index) => {
+        // Basic structure validation
+        if (!item || typeof item !== 'object') {
+          errors.push(`Widget at index ${index}: Not a valid object`);
+          return;
+        }
+
+        // Validate required fields
+        if (!item.type || typeof item.type !== 'string' || !validWidgetTypes.has(item.type)) {
+          errors.push(
+            `Widget at index ${index}: Invalid or missing type (must be 'table', 'finance-card', or 'chart')`
+          );
+          return;
+        }
+
+        if (!item.title || typeof item.title !== 'string' || item.title.trim() === '') {
+          errors.push(`Widget at index ${index}: Invalid or missing title`);
+          return;
+        }
+
+        // Validate optional fields
+        if (item.description !== undefined && typeof item.description !== 'string') {
+          errors.push(`Widget at index ${index}: Description must be a string`);
+          return;
+        }
+
+        if (item.market !== undefined && item.market !== 'in' && item.market !== 'us') {
+          errors.push(`Widget at index ${index}: Market must be 'in' or 'us'`);
+          return;
+        }
+
+        if (item.refreshInterval !== undefined && typeof item.refreshInterval !== 'number') {
+          errors.push(`Widget at index ${index}: refreshInterval must be a number`);
+          return;
+        }
+
+        if (
+          item.config !== undefined &&
+          (typeof item.config !== 'object' || item.config === null)
+        ) {
+          errors.push(`Widget at index ${index}: config must be an object`);
+          return;
+        }
+
+        if (item.visibleFields !== undefined && !Array.isArray(item.visibleFields)) {
+          errors.push(`Widget at index ${index}: visibleFields must be an array`);
+          return;
+        }
+
+        // Generate unique ID or validate existing one
+        let widgetId = item.id;
+        if (
+          !widgetId ||
+          typeof widgetId !== 'string' ||
+          widgetId.trim() === '' ||
+          usedIds.has(widgetId)
+        ) {
+          widgetId = generateId();
+          if (item.id) {
+            console.warn(
+              `Widget at index ${index}: Duplicate or invalid id "${item.id}", generated new id "${widgetId}"`
+            );
+          }
+        }
+        usedIds.add(widgetId);
+
+        // Normalize position
+        const position = typeof item.position === 'number' ? item.position : index;
+
+        // Build validated widget
+        const validatedWidget: WidgetConfig = {
+          id: widgetId,
+          type: item.type as WidgetType,
+          title: item.title.trim(),
+          position,
+        };
+
+        // Add optional fields if present
+        if (item.description) validatedWidget.description = item.description;
+        if (item.market) validatedWidget.market = item.market as Market;
+        if (item.apiEndpoint) validatedWidget.apiEndpoint = item.apiEndpoint;
+        if (item.refreshInterval !== undefined)
+          validatedWidget.refreshInterval = item.refreshInterval;
+        if (item.config) validatedWidget.config = item.config;
+        if (item.visibleFields) validatedWidget.visibleFields = item.visibleFields;
+        if (item.sortable !== undefined) validatedWidget.sortable = item.sortable;
+        if (item.searchEnabled !== undefined) validatedWidget.searchEnabled = item.searchEnabled;
+        if (item.pagination !== undefined) validatedWidget.pagination = item.pagination;
+        if (item.layout) validatedWidget.layout = item.layout;
+
+        validatedWidgets.push(validatedWidget);
+      });
+
+      if (errors.length > 0) {
+        throw new Error(`Configuration validation failed:\n${errors.join('\n')}`);
       }
-      set({ widgets });
+
+      if (validatedWidgets.length === 0) {
+        throw new Error('No valid widgets found in configuration.');
+      }
+
+      // Normalize positions to avoid collisions
+      const normalizedWidgets = validatedWidgets
+        .sort((a, b) => a.position - b.position)
+        .map((widget, index) => ({
+          ...widget,
+          position: index,
+        }));
+
+      set({ widgets: normalizedWidgets });
       get().saveWidgets();
     } catch (error) {
       console.error('Failed to import configuration:', error);
+      if (error instanceof Error) {
+        throw error;
+      }
       throw new Error('Invalid configuration format');
     }
   },

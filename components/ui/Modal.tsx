@@ -54,6 +54,9 @@ export const Modal = ({ isOpen, onClose, title, children, size = 'md' }: ModalPr
       />
 
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="modal-title"
         className={cn(
           'relative bg-white dark:bg-gray-800 rounded-lg shadow-xl w-full mx-4',
           'max-h-[90vh] overflow-hidden flex flex-col',
@@ -66,6 +69,8 @@ export const Modal = ({ isOpen, onClose, title, children, size = 'md' }: ModalPr
           <h2 className="text-xl font-semibold text-gray-900 dark:text-white">{title}</h2>
           <button
             onClick={onClose}
+            aria-label="Close modal"
+            type="button"
             className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 transition-colors"
           >
             <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">

@@ -15,8 +15,14 @@ export const Notice = ({ title, description, tone = 'info', className }: NoticeP
     info: 'border-blue-200/60 bg-blue-50/80 text-blue-900 dark:border-blue-500/20 dark:bg-blue-500/10 dark:text-blue-100',
   };
 
+  const roleMap = {
+    warning: 'alert',
+    info: 'status',
+  } as const;
+
   return (
     <div
+      role={roleMap[tone]}
       className={cn(
         'rounded-xl border px-4 py-3 text-sm backdrop-blur',
         toneStyles[tone],

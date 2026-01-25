@@ -64,7 +64,9 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
               Something went wrong
             </h3>
             <p className="text-sm text-slate-600 dark:text-slate-300 mb-4">
-              {this.state.error?.message || 'An unexpected error occurred. Please try again.'}
+              {process.env.NODE_ENV === 'development'
+                ? this.state.error?.message || 'An unexpected error occurred.'
+                : 'An unexpected error occurred. Please try again.'}
             </p>
             <Button variant="primary" size="sm" onClick={this.handleReset}>
               Try Again

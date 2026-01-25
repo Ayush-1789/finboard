@@ -53,11 +53,13 @@
     "market": "us",
     "refreshInterval": 60000,
     "sortable": true,
-    "searchEnabled": true,
     "pagination": true,
     "config": {
       "fields": ["symbol", "name", "price", "change", "changePercent"],
       "searchEnabled": true,
+      "filterEnabled": true,
+      "itemsPerPage": 8
+    }
       "filterEnabled": true,
       "itemsPerPage": 8
     }

@@ -20,10 +20,12 @@ export const formatPercentage = (value: number, decimals: number = 2): string =>
 };
 
 export const formatLargeNumber = (value: number): string => {
-  if (value >= 1e12) return `${(value / 1e12).toFixed(2)}T`;
-  if (value >= 1e9) return `${(value / 1e9).toFixed(2)}B`;
-  if (value >= 1e6) return `${(value / 1e6).toFixed(2)}M`;
-  if (value >= 1e3) return `${(value / 1e3).toFixed(2)}K`;
+  const absValue = Math.abs(value);
+  const sign = value < 0 ? '-' : '';
+  if (absValue >= 1e12) return `${sign}${(absValue / 1e12).toFixed(2)}T`;
+  if (absValue >= 1e9) return `${sign}${(absValue / 1e9).toFixed(2)}B`;
+  if (absValue >= 1e6) return `${sign}${(absValue / 1e6).toFixed(2)}M`;
+  if (absValue >= 1e3) return `${sign}${(absValue / 1e3).toFixed(2)}K`;
   return value.toString();
 };
 
