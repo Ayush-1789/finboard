@@ -5,6 +5,7 @@ import Image from 'next/image';
 import { useThemeStore } from '@/lib/store/themeStore';
 import { Button } from '../ui/Button';
 import { useDataSourceStore } from '@/lib/store/dataSourceStore';
+import { WebSocketStatus } from '../ui/WebSocketStatus';
 
 export const Header = () => {
   const { theme, toggleTheme, loadTheme } = useThemeStore();
@@ -39,7 +40,7 @@ export const Header = () => {
                 className={`px-3 py-1 text-xs font-semibold rounded-full transition-colors ${
                   source === 'mock'
                     ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900'
-                    : 'text-slate-600 dark:text-slate-300'
+                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
                 }`}
               >
                 Mock
@@ -50,12 +51,26 @@ export const Header = () => {
                 className={`px-3 py-1 text-xs font-semibold rounded-full transition-colors ${
                   source === 'alpha'
                     ? 'bg-emerald-600 text-white'
-                    : 'text-slate-600 dark:text-slate-300'
+                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
                 }`}
               >
-                Live
+                API
+              </button>
+              <button
+                onClick={() => setSource('websocket')}
+                aria-pressed={source === 'websocket'}
+                className={`px-3 py-1 text-xs font-semibold rounded-full transition-colors ${
+                  source === 'websocket'
+                    ? 'bg-blue-600 text-white'
+                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                }`}
+              >
+                WebSocket
               </button>
             </div>
+
+            {source === 'websocket' && <WebSocketStatus />}
+
             <Button
               variant="ghost"
               size="sm"

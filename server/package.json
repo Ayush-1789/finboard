@@ -7,7 +7,12 @@
     "start": "node websocket-server.js",
     "dev": "node websocket-server.js"
   },
-  "keywords": ["websocket", "stock", "real-time", "finance"],
+  "keywords": [
+    "websocket",
+    "stock",
+    "real-time",
+    "finance"
+  ],
   "author": "",
   "license": "MIT",
   "dependencies": {

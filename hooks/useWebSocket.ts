@@ -12,10 +12,11 @@ interface UseWebSocketOptions {
  * Hook for managing WebSocket connection
  */
 export const useWebSocket = (options: UseWebSocketOptions = {}) => {
-  const { autoConnect = true, onConnect, onDisconnect, onError } = options;
+  const { autoConnect = false, onConnect, onDisconnect, onError } = options;
   const [status, setStatus] = useState<WebSocketStatus>('disconnected');
   const wsManager = useRef(getWebSocketManager());
   const isConnecting = useRef(false);
+  const hasAutoConnected = useRef(false);
 
   useEffect(() => {
     const manager = wsManager.current;
@@ -33,15 +34,25 @@ export const useWebSocket = (options: UseWebSocketOptions = {}) => {
       }
     });
 
-    // Auto-connect if enabled
-    if (autoConnect && !isConnecting.current) {
-      isConnecting.current = true;
-      manager.connect().catch((error) => {
-        console.error('WebSocket connection failed:', error);
-        if (onError) onError(error);
-      }).finally(() => {
-        isConnecting.current = false;
-      });
+    // Set initial status
+    setStatus(manager.getStatus());
+
+    // Auto-connect if enabled and not already connected/connecting
+    if (autoConnect && !hasAutoConnected.current && !isConnecting.current) {
+      const currentStatus = manager.getStatus();
+      if (currentStatus !== 'connected' && currentStatus !== 'connecting') {
+        hasAutoConnected.current = true;
+        isConnecting.current = true;
+        manager
+          .connect()
+          .catch((error) => {
+            console.error('WebSocket auto-connect failed:', error);
+            if (onError) onError(error);
+          })
+          .finally(() => {
+            isConnecting.current = false;
+          });
+      }
     }
 
     return () => {
@@ -50,16 +61,25 @@ export const useWebSocket = (options: UseWebSocketOptions = {}) => {
   }, [autoConnect, onConnect, onDisconnect, onError]);
 
   const connect = useCallback(async () => {
+    if (isConnecting.current) {
+      console.log('Connection already in progress');
+      return;
+    }
+
     try {
+      isConnecting.current = true;
       await wsManager.current.connect();
     } catch (error) {
       console.error('Failed to connect:', error);
       throw error;
+    } finally {
+      isConnecting.current = false;
     }
   }, []);
 
   const disconnect = useCallback(() => {
     wsManager.current.disconnect();
+    hasAutoConnected.current = false;
   }, []);
 
   return {
@@ -76,7 +96,8 @@ export const useWebSocket = (options: UseWebSocketOptions = {}) => {
  */
 export const useWebSocketSubscription = <T = unknown>(
   symbol: string | null,
-  enabled: boolean = true
+  enabled: boolean = true,
+  onError?: (error: string) => void
 ) => {
   const [data, setData] = useState<T | null>(null);
   const [lastUpdate, setLastUpdate] = useState<number | null>(null);
@@ -90,12 +111,18 @@ export const useWebSocketSubscription = <T = unknown>(
       setLastUpdate(Date.now());
     };
 
-    const unsubscribe = wsManager.current.subscribe(symbol, handleUpdate);
+    const handleError = (error: string) => {
+      if (onError) {
+        onError(error);
+      }
+    };
+
+    const unsubscribe = wsManager.current.subscribe(symbol, handleUpdate, handleError);
 
     return () => {
       unsubscribe();
     };
-  }, [symbol, enabled]);
+  }, [symbol, enabled, onError]);
 
   return {
     data,
@@ -108,7 +135,8 @@ export const useWebSocketSubscription = <T = unknown>(
  */
 export const useWebSocketMultiSubscription = <T = unknown>(
   symbols: string[],
-  enabled: boolean = true
+  enabled: boolean = true,
+  onError?: (symbol: string, error: string) => void
 ) => {
   const [dataMap, setDataMap] = useState<Map<string, T>>(new Map());
   const [lastUpdate, setLastUpdate] = useState<number | null>(null);
@@ -129,14 +157,20 @@ export const useWebSocketMultiSubscription = <T = unknown>(
         setLastUpdate(Date.now());
       };
 
-      const unsubscribe = wsManager.current.subscribe(symbol, handleUpdate);
+      const handleError = (error: string) => {
+        if (onError) {
+          onError(symbol, error);
+        }
+      };
+
+      const unsubscribe = wsManager.current.subscribe(symbol, handleUpdate, handleError);
       unsubscribers.push(unsubscribe);
     });
 
     return () => {
       unsubscribers.forEach((unsub) => unsub());
     };
-  }, [symbols, enabled]);
+  }, [symbols, enabled, onError]);
 
   return {
     dataMap,

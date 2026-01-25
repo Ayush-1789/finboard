@@ -23,8 +23,8 @@ interface UseStockDataResult {
 }
 
 /**
- * Custom hook for fetching stock list data with automatic refresh,
- * error handling, and rate limit fallback.
+ * Custom hook for fetching stock list data with automatic refresh
+ * and error handling.
  */
 export function useStockData(options: UseStockDataOptions = {}): UseStockDataResult {
   const { market = 'us', refreshInterval = 60000, count = 50 } = options;
@@ -48,19 +48,7 @@ export function useStockData(options: UseStockDataOptions = {}): UseStockDataRes
       const isRateLimited = isRateLimitError(err);
       setRateLimited(isRateLimited);
       if (isRateLimited) {
-        // Fallback to mock data on rate limit
-        try {
-          const fallback = await dataService.getStockList(count, 'mock', market);
-          setData(fallback);
-          setLastUpdated(Date.now());
-        } catch (fallbackErr) {
-          setRateLimited(false);
-          setError(
-            fallbackErr instanceof Error
-              ? `Mock fallback failed: ${fallbackErr.message}`
-              : 'Failed to load mock data'
-          );
-        }
+        setError('API rate limit reached.');
       } else {
         setError(err instanceof Error ? err.message : 'Failed to load data');
       }
@@ -126,9 +114,7 @@ export function useChartData(options: UseChartDataOptions): UseChartDataResult {
       const isRateLimited = isRateLimitError(err);
       setRateLimited(isRateLimited);
       if (isRateLimited) {
-        const fallback = await dataService.getChartData(symbol, points, 'mock', market, 'daily');
-        setData(fallback);
-        setLastUpdated(Date.now());
+        setError('API rate limit reached.');
       } else {
         setError(err instanceof Error ? err.message : 'Failed to load chart data');
       }
@@ -206,16 +192,7 @@ export function useTopMovers(options: UseTopMoversOptions): UseTopMoversResult {
       const isRateLimited = isRateLimitError(err);
       setRateLimited(isRateLimited);
       if (isRateLimited) {
-        // Fallback to mock
-        if (type === 'gainers' || type === 'both') {
-          const fallbackGainers = await dataService.getTopGainers('mock', market);
-          setGainers(fallbackGainers);
-        }
-        if (type === 'losers' || type === 'both') {
-          const fallbackLosers = await dataService.getTopLosers('mock', market);
-          setLosers(fallbackLosers);
-        }
-        setLastUpdated(Date.now());
+        setError('API rate limit reached.');
       } else {
         setError(err instanceof Error ? err.message : 'Failed to load movers');
       }

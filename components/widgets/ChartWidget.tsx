@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useWebSocketSubscription } from '@/hooks/useWebSocket';
 import {
   Chart as ChartJS,
@@ -23,11 +23,11 @@ import type { ChartConfig, WidgetConfig } from '@/types/widget';
 import { dataService } from '@/lib/api/dataService';
 import { useDataSourceStore } from '@/lib/store/dataSourceStore';
 import { isRateLimitError } from '@/lib/utils/apiErrors';
-import { Notice } from '../ui/Notice';
 import { Card, CardHeader, CardTitle, CardContent } from '../ui/Card';
 import { LoadingCard } from '../ui/Loading';
 import { ErrorDisplay } from '../ui/ErrorDisplay';
 import { formatCurrency, formatLargeNumber } from '@/lib/utils/formatters';
+import { DataSourceBadge } from '../ui/DataSourceBadge';
 
 ChartJS.register(
   CategoryScale,
@@ -43,6 +43,65 @@ ChartJS.register(
   Legend,
   Filler
 );
+
+// Helper functions
+const getWeekKey = (date: Date) => {
+  const d = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
+  const dayNum = d.getUTCDay() || 7;
+  d.setUTCDate(d.getUTCDate() + 4 - dayNum);
+  const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
+  const weekNo = Math.ceil(((d.getTime() - yearStart.getTime()) / 86400000 + 1) / 7);
+  return `${d.getUTCFullYear()}-W${weekNo}`;
+};
+
+const aggregateData = (items: ChartDataPoint[], interval: 'weekly' | 'monthly') => {
+  const sorted = [...items].sort(
+    (a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime()
+  );
+  const buckets = new Map<string, ChartDataPoint>();
+
+  for (const point of sorted) {
+    const date = new Date(point.timestamp);
+    const key =
+      interval === 'weekly'
+        ? getWeekKey(date)
+        : `${date.getUTCFullYear()}-${date.getUTCMonth() + 1}`;
+
+    const existing = buckets.get(key);
+    if (!existing) {
+      const timestamp =
+        interval === 'weekly'
+          ? new Date(
+              Date.UTC(
+                date.getUTCFullYear(),
+                date.getUTCMonth(),
+                date.getUTCDate() - ((date.getUTCDay() || 7) - 1)
+              )
+            ).toISOString()
+          : new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1)).toISOString();
+
+      buckets.set(key, {
+        timestamp,
+        open: point.open,
+        high: point.high,
+        low: point.low,
+        close: point.close,
+        volume: point.volume,
+      });
+    } else {
+      existing.high = Math.max(existing.high, point.high);
+      existing.low = Math.min(existing.low, point.low);
+      existing.close = point.close;
+      if (existing.volume !== undefined || point.volume !== undefined) {
+        existing.volume = (existing.volume ?? 0) + (point.volume ?? 0);
+      }
+    }
+  }
+
+  return Array.from(buckets.values()).sort(
+    (a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime()
+  );
+};
 
 interface ChartWidgetProps {
   title: string;
@@ -75,11 +134,23 @@ export const ChartWidget = ({
   const [data, setData] = useState<ChartDataPoint[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [rateLimited, setRateLimited] = useState(false);
   const [lastUpdated, setLastUpdated] = useState<number | null>(null);
-  
-  // WebSocket real-time updates
-  const useRealtime = refreshInterval > 0;
+  const isFirstLoad = useRef(true);
+
+  // WebSocket real-time updates - only when source is 'websocket'
+  // Note: refreshInterval doesn't apply to WebSocket (it's always real-time)
+  const useRealtime = source === 'websocket';
   const wsSymbol = market === 'in' ? `${config.symbol}.BSE` : config.symbol;
+
+  const handleWebSocketError = useCallback(
+    (error: string) => {
+      console.error('[ChartWidget] WebSocket error for', config.symbol, ':', error);
+      setError(error);
+    },
+    [config.symbol]
+  );
+
   const { data: realtimeData, lastUpdate } = useWebSocketSubscription<{
     symbol: string;
     price: number;
@@ -89,7 +160,7 @@ export const ChartWidget = ({
     close: number;
     volume?: number;
     timestamp: number;
-  }>(useRealtime ? wsSymbol : null, useRealtime);
+  }>(useRealtime ? wsSymbol : null, useRealtime, handleWebSocketError);
 
   // Update chart data when real-time data arrives
   useEffect(() => {
@@ -105,26 +176,22 @@ export const ChartWidget = ({
         volume: realtimeData.volume,
       };
 
-      // Check if we should update the last point or add a new one
+      // For real-time WebSocket data, use 1-minute intervals
       const lastPoint = prevData[prevData.length - 1];
       if (lastPoint) {
         const lastDate = new Date(lastPoint.timestamp);
         const newDate = new Date(newPoint.timestamp);
-        
-        // Same day for daily, same week for weekly, same month for monthly
-        const isSameInterval = (() => {
-          if (config.interval === 'daily') {
-            return lastDate.toDateString() === newDate.toDateString();
-          } else if (config.interval === 'weekly') {
-            const weekDiff = Math.floor((newDate.getTime() - lastDate.getTime()) / (7 * 24 * 60 * 60 * 1000));
-            return weekDiff === 0;
-          } else {
-            return lastDate.getMonth() === newDate.getMonth() && lastDate.getFullYear() === newDate.getFullYear();
-          }
-        })();
 
-        if (isSameInterval) {
-          // Update existing point
+        // Check if within same minute
+        const isSameMinute =
+          lastDate.getFullYear() === newDate.getFullYear() &&
+          lastDate.getMonth() === newDate.getMonth() &&
+          lastDate.getDate() === newDate.getDate() &&
+          lastDate.getHours() === newDate.getHours() &&
+          lastDate.getMinutes() === newDate.getMinutes();
+
+        if (isSameMinute) {
+          // Update existing point (aggregate within the minute)
           const updated = [...prevData];
           updated[updated.length - 1] = {
             ...lastPoint,
@@ -137,81 +204,35 @@ export const ChartWidget = ({
         }
       }
 
-      // Add new point and maintain target length
-      const targetPoints = config.interval === 'daily' ? 30 : 12;
+      // Add new point and keep last 60 points (60 minutes = 1 hour of data)
       const updated = [...prevData, newPoint];
-      return updated.slice(-targetPoints);
+      return updated.slice(-60);
     });
 
     setLastUpdated(lastUpdate);
-  }, [realtimeData, lastUpdate, config.interval]);
-
-  const getWeekKey = (date: Date) => {
-    const d = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
-    const dayNum = d.getUTCDay() || 7;
-    d.setUTCDate(d.getUTCDate() + 4 - dayNum);
-    const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
-    const weekNo = Math.ceil(((d.getTime() - yearStart.getTime()) / 86400000 + 1) / 7);
-    return `${d.getUTCFullYear()}-W${weekNo}`;
-  };
-
-  const aggregateData = (items: ChartDataPoint[], interval: 'weekly' | 'monthly') => {
-    const sorted = [...items].sort(
-      (a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime()
-    );
-    const buckets = new Map<string, ChartDataPoint>();
-
-    for (const point of sorted) {
-      const date = new Date(point.timestamp);
-      const key =
-        interval === 'weekly'
-          ? getWeekKey(date)
-          : `${date.getUTCFullYear()}-${date.getUTCMonth() + 1}`;
-
-      const existing = buckets.get(key);
-      if (!existing) {
-        const timestamp =
-          interval === 'weekly'
-            ? new Date(
-                Date.UTC(
-                  date.getUTCFullYear(),
-                  date.getUTCMonth(),
-                  date.getUTCDate() - ((date.getUTCDay() || 7) - 1)
-                )
-              ).toISOString()
-            : new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1)).toISOString();
-
-        buckets.set(key, {
-          timestamp,
-          open: point.open,
-          high: point.high,
-          low: point.low,
-          close: point.close,
-          volume: point.volume,
-        });
-      } else {
-        existing.high = Math.max(existing.high, point.high);
-        existing.low = Math.min(existing.low, point.low);
-        existing.close = point.close;
-        if (existing.volume !== undefined || point.volume !== undefined) {
-          existing.volume = (existing.volume ?? 0) + (point.volume ?? 0);
-        }
-      }
-    }
-
-    return Array.from(buckets.values()).sort(
-      (a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime()
-    );
-  };
+  }, [realtimeData, lastUpdate]);
 
   const loadData = useCallback(async () => {
-    try {
-      setLoading(true);
+    // For WebSocket source, start with empty data and build chart from real-time updates
+    if (source === 'websocket') {
+      setLoading(false);
+      setData([]); // Clear existing data, will be populated by WebSocket
       setError(null);
+      return;
+    }
+
+    try {
+      // Only show loading screen on initial load
+      if (isFirstLoad.current) {
+        setLoading(true);
+      }
+      setError(null);
+      setRateLimited(false);
 
       const fetchPoints =
         config.interval === 'monthly' ? 365 : config.interval === 'weekly' ? 90 : 30;
       const targetPoints = config.interval === 'daily' ? 30 : 12;
+
       const chartData = await dataService.getChartData(
         config.symbol,
         fetchPoints,
@@ -236,8 +257,15 @@ export const ChartWidget = ({
 
       setData(normalized.slice(-targetPoints));
       setLastUpdated(Date.now());
+      isFirstLoad.current = false;
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load chart data');
+      const isRateLimited = isRateLimitError(err);
+      setRateLimited(isRateLimited);
+      if (isRateLimited) {
+        setError('API rate limit reached.');
+      } else {
+        setError(err instanceof Error ? err.message : 'Failed to load chart data');
+      }
     } finally {
       setLoading(false);
     }
@@ -247,8 +275,216 @@ export const ChartWidget = ({
     loadData();
   }, [loadData]);
 
+  // Auto-refresh for API sources (not WebSocket)
+  useEffect(() => {
+    if (source === 'websocket' || refreshInterval === 0) return;
+
+    const interval = setInterval(() => {
+      loadData();
+    }, refreshInterval);
+
+    return () => clearInterval(interval);
+  }, [source, refreshInterval, loadData]);
+
   if (loading) return <LoadingCard />;
-  if (error) return <ErrorDisplay message={error} onRetry={loadData} />;
+  if (error) return <ErrorDisplay message={error} onRetry={loadData} rateLimited={rateLimited} />;
+
+  // For WebSocket source, check if symbol is configured
+  if (source === 'websocket' && !config.symbol) {
+    return (
+      <Card className="border-yellow-200 dark:border-yellow-900">
+        <CardContent>
+          <div className="flex flex-col items-center justify-center py-8 text-center">
+            <div className="text-yellow-600 dark:text-yellow-400 mb-4">
+              <svg
+                className="w-12 h-12 mx-auto"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"
+                />
+              </svg>
+            </div>
+            <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-2">
+              Symbol Not Configured
+            </h3>
+            <p className="text-gray-600 dark:text-gray-400">
+              Please configure a symbol for this chart widget
+            </p>
+          </div>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  // For WebSocket source with no data yet, show waiting message
+  if (source === 'websocket' && data.length === 0) {
+    const wsConnected = useDataSourceStore.getState().websocketConnected;
+
+    if (!wsConnected) {
+      return (
+        <Card className="border-gray-200 dark:border-gray-700">
+          <CardHeader className="flex flex-row items-center justify-between">
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <CardTitle>{title}</CardTitle>
+                <DataSourceBadge />
+              </div>
+            </div>
+            <div className="flex gap-2">
+              {dragHandle}
+              {onEdit && (
+                <button
+                  onClick={onEdit}
+                  className="text-gray-400 hover:text-blue-600 transition-colors"
+                  aria-label="Configure widget"
+                >
+                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth={2}
+                      d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"
+                    />
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth={2}
+                      d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
+                    />
+                  </svg>
+                </button>
+              )}
+              <button
+                onClick={onRemove}
+                className="text-gray-400 hover:text-red-600 transition-colors"
+                aria-label="Remove widget"
+              >
+                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M6 18L18 6M6 6l12 12"
+                  />
+                </svg>
+              </button>
+            </div>
+          </CardHeader>
+          <CardContent>
+            <div className="flex flex-col items-center justify-center py-8 text-center">
+              <div className="text-gray-400 dark:text-gray-500 mb-4">
+                <svg
+                  className="w-12 h-12 mx-auto"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M18.364 5.636a9 9 0 010 12.728m0 0l-2.829-2.829m2.829 2.829L21 21M15.536 8.464a5 5 0 010 7.072m0 0l-2.829-2.829m-4.243 2.829a4.978 4.978 0 01-1.414-2.83m-1.414 5.658a9 9 0 01-2.167-9.238m7.824 2.167a1 1 0 111.414 1.414m-1.414-1.414L3 3m8.293 8.293l1.414 1.414"
+                  />
+                </svg>
+              </div>
+              <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-2">
+                WebSocket Disconnected
+              </h3>
+              <p className="text-gray-600 dark:text-gray-400">
+                Connect to WebSocket in the header to receive live data
+              </p>
+            </div>
+          </CardContent>
+        </Card>
+      );
+    }
+
+    return (
+      <Card className="border-blue-200 dark:border-blue-900">
+        <CardHeader className="flex flex-row items-center justify-between">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <CardTitle>{title}</CardTitle>
+              <DataSourceBadge />
+            </div>
+            <p className="mt-1 text-xs text-blue-600 dark:text-blue-400">
+              Building real-time chart (1-minute intervals, last 60 minutes)
+            </p>
+          </div>
+          <div className="flex gap-2">
+            {dragHandle}
+            {onEdit && (
+              <button
+                onClick={onEdit}
+                className="text-gray-400 hover:text-blue-600 transition-colors"
+                aria-label="Configure widget"
+              >
+                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"
+                  />
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
+                  />
+                </svg>
+              </button>
+            )}
+            <button
+              onClick={onRemove}
+              className="text-gray-400 hover:text-red-600 transition-colors"
+              aria-label="Remove widget"
+            >
+              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M6 18L18 6M6 6l12 12"
+                />
+              </svg>
+            </button>
+          </div>
+        </CardHeader>
+        <CardContent>
+          <div className="flex flex-col items-center justify-center py-8 text-center">
+            <div className="text-blue-600 dark:text-blue-400 mb-4">
+              <svg
+                className="w-12 h-12 mx-auto animate-pulse"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M13 10V3L4 14h7v7l9-11h-7z"
+                />
+              </svg>
+            </div>
+            <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-2">
+              Waiting for Data
+            </h3>
+            <p className="text-gray-600 dark:text-gray-400">
+              Chart will appear as real-time data arrives from WebSocket
+            </p>
+          </div>
+        </CardContent>
+      </Card>
+    );
+  }
 
   const isDark =
     typeof window !== 'undefined' && document.documentElement.classList.contains('dark');
@@ -264,6 +500,11 @@ export const ChartWidget = ({
 
   const labels = data.map((d) => {
     const date = new Date(d.timestamp);
+    // For WebSocket real-time data, show time
+    if (source === 'websocket') {
+      return date.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+    }
+    // For API data, show date based on interval
     if (config.interval === 'daily') {
       return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
     } else if (config.interval === 'weekly') {
@@ -462,7 +703,10 @@ export const ChartWidget = ({
     <Card>
       <CardHeader className="flex flex-row items-center justify-between">
         <div className="min-w-0">
-          <CardTitle>{title}</CardTitle>
+          <div className="flex items-center gap-2">
+            <CardTitle>{title}</CardTitle>
+            <DataSourceBadge />
+          </div>
           {widgetConfig?.description && (
             <p className="mt-0.5 text-sm text-gray-500 dark:text-gray-400">
               {widgetConfig.description}
