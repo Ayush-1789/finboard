@@ -47,8 +47,8 @@ export const Modal = ({ isOpen, onClose, title, children, size = 'md' }: ModalPr
     <div className="fixed inset-0 z-50 flex items-center justify-center">
       <div
         className={cn(
-          'absolute inset-0 bg-black bg-opacity-50 backdrop-blur-sm transition-opacity duration-200 ease-out',
-          animateIn ? 'opacity-100' : 'opacity-0'
+          'absolute inset-0 bg-black/30 backdrop-blur-md transition-all duration-200 ease-out',
+          animateIn ? 'opacity-100 backdrop-blur-md' : 'opacity-0 backdrop-blur-none'
         )}
         onClick={onClose}
       />
