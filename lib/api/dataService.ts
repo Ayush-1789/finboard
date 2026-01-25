@@ -5,7 +5,18 @@ import { indianApiService } from './indianApiService';
 import type { DataSource } from '@/lib/store/dataSourceStore';
 import type { Market } from '@/types/widget';
 
-const IN_SYMBOLS = ['RELIANCE.BSE', 'TCS.BSE', 'INFY.BSE', 'HDFCBANK.BSE', 'ICICIBANK.BSE', 'ITC.BSE', 'SBIN.BSE', 'LT.BSE', 'HINDUNILVR.BSE', 'BHARTIARTL.BSE'];
+const IN_SYMBOLS = [
+  'RELIANCE.BSE',
+  'TCS.BSE',
+  'INFY.BSE',
+  'HDFCBANK.BSE',
+  'ICICIBANK.BSE',
+  'ITC.BSE',
+  'SBIN.BSE',
+  'LT.BSE',
+  'HINDUNILVR.BSE',
+  'BHARTIARTL.BSE',
+];
 
 // Reserved for future use
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -24,7 +35,11 @@ const getService = (source: DataSource) => {
 };
 
 export const dataService = {
-  async getQuote(symbol: string, source: DataSource = 'mock', market: Market = 'us'): Promise<StockData> {
+  async getQuote(
+    symbol: string,
+    source: DataSource = 'mock',
+    market: Market = 'us'
+  ): Promise<StockData> {
     const service = getService(source);
     const sym = normalizeSymbolForMarket(symbol, market);
     if (source === 'alpha') {
@@ -64,14 +79,20 @@ export const dataService = {
     return (service as typeof mockDataService).getTopLosers(market);
   },
 
-  async getStockList(count: number = 20, source: DataSource = 'mock', market: Market = 'us'): Promise<StockData[]> {
+  async getStockList(
+    count: number = 20,
+    source: DataSource = 'mock',
+    market: Market = 'us'
+  ): Promise<StockData[]> {
     const service = getService(source);
     if (source === 'alpha') {
       if (market === 'in') {
         const { gainers, losers } = await indianApiService.getTopGainersLosers();
         return [...gainers, ...losers].slice(0, count);
       }
-      const { gainers, losers } = await (service as typeof alphaVantageService).getTopGainersLosers();
+      const { gainers, losers } = await (
+        service as typeof alphaVantageService
+      ).getTopGainersLosers();
       return [...gainers, ...losers].slice(0, count);
     }
     return (service as typeof mockDataService).getStockList(count, market);
@@ -102,7 +123,10 @@ export const dataService = {
     const service = getService(source);
     const results = await service.searchSymbols(query);
     if (market === 'in') {
-      return results.filter((r: { symbol?: string }) => typeof r.symbol === 'string' && (r.symbol.endsWith('.BSE') || r.symbol.endsWith('.NSE')));
+      return results.filter(
+        (r: { symbol?: string }) =>
+          typeof r.symbol === 'string' && (r.symbol.endsWith('.BSE') || r.symbol.endsWith('.NSE'))
+      );
     }
     return results;
   },

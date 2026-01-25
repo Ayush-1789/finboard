@@ -75,6 +75,7 @@ finboard/
 ## Getting Started
 
 ### Prerequisites
+
 - Node.js 18.x or higher
 - npm or yarn
 
@@ -92,6 +93,7 @@ cp .env.example .env.local
 ```
 
 Add your API keys (optional - falls back to mock data):
+
 ```
 NEXT_PUBLIC_ALPHA_VANTAGE_API_KEY=your_key_here
 ```
@@ -114,26 +116,31 @@ npm start
 ## Usage
 
 ### Adding Widgets
+
 1. Click "Add Widget" button
 2. Select widget type
 3. Configure title, refresh interval, and type-specific options
 4. Click "Add Widget"
 
 ### Using Templates
+
 1. Scroll to "Dashboard Templates" section
 2. Click on a template card to apply it
 3. Existing widgets will be replaced with the template layout
 
 ### Reordering Widgets
+
 - Click and drag the handle (dots icon) on any widget
 - Drop in the desired position
 
 ### Configuring Widgets
+
 - Click the gear icon on any widget to open configuration
 - Toggle visible fields, enable/disable features
 - Set refresh intervals
 
 ### Export/Import
+
 - **Export**: Downloads current dashboard configuration as JSON
 - **Import**: Paste JSON configuration to restore a dashboard
 
@@ -150,12 +157,12 @@ npm start
 
 Four Zustand stores handle application state:
 
-| Store | Purpose | Persisted |
-|-------|---------|-----------|
-| `widgetStore` | Widget CRUD, ordering, import/export | Yes |
-| `themeStore` | Dark/light theme | Yes |
-| `dataSourceStore` | Mock/Live data toggle | Yes |
-| `marketStore` | India/US market selection | Yes |
+| Store             | Purpose                              | Persisted |
+| ----------------- | ------------------------------------ | --------- |
+| `widgetStore`     | Widget CRUD, ordering, import/export | Yes       |
+| `themeStore`      | Dark/light theme                     | Yes       |
+| `dataSourceStore` | Mock/Live data toggle                | Yes       |
+| `marketStore`     | India/US market selection            | Yes       |
 
 ## API Integration
 

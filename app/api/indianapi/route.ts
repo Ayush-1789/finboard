@@ -15,19 +15,11 @@ export async function GET(request: Request) {
   const path = url.searchParams.get('path') || '';
 
   // Allowlist a minimal set of endpoints we actually use.
-  const allowedPaths = new Set([
-    '/stock',
-    '/trending',
-    '/historical_data',
-    '/industry_search',
-  ]);
+  const allowedPaths = new Set(['/stock', '/trending', '/historical_data', '/industry_search']);
 
   const normalizedPath = path.startsWith('/') ? path : `/${path}`;
   if (!allowedPaths.has(normalizedPath)) {
-    return NextResponse.json(
-      { error: `Path not allowed: ${normalizedPath}` },
-      { status: 400 }
-    );
+    return NextResponse.json({ error: `Path not allowed: ${normalizedPath}` }, { status: 400 });
   }
 
   // Forward all other query params.

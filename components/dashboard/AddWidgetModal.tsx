@@ -23,18 +23,18 @@ interface AddWidgetModalProps {
 
 export const AddWidgetModal = ({ isOpen, onClose }: AddWidgetModalProps) => {
   const addWidget = useWidgetStore((state) => state.addWidget);
-  
+
   const [widgetType, setWidgetType] = useState<WidgetType>('table');
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [refreshInterval, setRefreshInterval] = useState(60000);
 
   const [market, setMarket] = useState<Market>('in');
-  
+
   const [chartInterval, setChartInterval] = useState<ChartInterval>('daily');
   const [chartType, setChartType] = useState<ChartType>('line');
   const [symbol, setSymbol] = useState('RELIANCE');
-  
+
   const [cardType, setCardType] = useState<FinanceCardType>('watchlist');
   const [layout, setLayout] = useState<'list' | 'single' | 'grid'>('list');
 
@@ -51,11 +51,11 @@ export const AddWidgetModal = ({ isOpen, onClose }: AddWidgetModalProps) => {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    
+
     if (!title.trim()) return;
 
     let config: TableConfig | FinanceCardConfig | ChartConfig | undefined;
-    
+
     if (widgetType === 'table') {
       config = {
         fields: ['symbol', 'name', 'price', 'change', 'changePercent', 'volume'],
@@ -176,7 +176,11 @@ export const AddWidgetModal = ({ isOpen, onClose }: AddWidgetModalProps) => {
                 type="text"
                 value={symbol}
                 onChange={(e) => setSymbol(e.target.value.toUpperCase())}
-                placeholder={market === 'in' ? 'Enter stock name/ticker (e.g., RELIANCE, TATA STEEL)' : 'Enter stock symbol (e.g., AAPL)'}
+                placeholder={
+                  market === 'in'
+                    ? 'Enter stock name/ticker (e.g., RELIANCE, TATA STEEL)'
+                    : 'Enter stock symbol (e.g., AAPL)'
+                }
                 required
               />
             </div>

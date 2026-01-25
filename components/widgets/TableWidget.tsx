@@ -24,7 +24,15 @@ interface TableWidgetProps {
   refreshInterval?: number;
 }
 
-export const TableWidget = ({ title, config, onRemove, onEdit, widgetConfig, dragHandle, refreshInterval = 60000 }: TableWidgetProps) => {
+export const TableWidget = ({
+  title,
+  config,
+  onRemove,
+  onEdit,
+  widgetConfig,
+  dragHandle,
+  refreshInterval = 60000,
+}: TableWidgetProps) => {
   const source = useDataSourceStore((state) => state.source);
   const market = widgetConfig?.market === 'in' ? 'in' : 'us';
   const currency = market === 'in' ? 'INR' : 'USD';
@@ -77,7 +85,11 @@ export const TableWidget = ({ title, config, onRemove, onEdit, widgetConfig, dra
   };
 
   const lastUpdatedText = lastUpdated
-    ? new Date(lastUpdated).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+    ? new Date(lastUpdated).toLocaleTimeString([], {
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+      })
     : '—';
 
   useEffect(() => {
@@ -93,9 +105,9 @@ export const TableWidget = ({ title, config, onRemove, onEdit, widgetConfig, dra
 
     const search = searchTerm.trim().toLowerCase();
     if (search) {
-      result = result.filter((stock) =>
-        stock.symbol.toLowerCase().includes(search) ||
-        stock.name.toLowerCase().includes(search)
+      result = result.filter(
+        (stock) =>
+          stock.symbol.toLowerCase().includes(search) || stock.name.toLowerCase().includes(search)
       );
     }
 
@@ -106,7 +118,11 @@ export const TableWidget = ({ title, config, onRemove, onEdit, widgetConfig, dra
           const value = (stock as unknown as Record<string, unknown>)[filterField];
           if (value === undefined || value === null) return false;
           // Numeric comparison for numeric fields
-          if (["price","change","changePercent","volume","open","close","high","low"].includes(filterField)) {
+          if (
+            ['price', 'change', 'changePercent', 'volume', 'open', 'close', 'high', 'low'].includes(
+              filterField
+            )
+          ) {
             const numValue = Number(value);
             const numNeedle = Number(needle);
             if (isNaN(numValue) || isNaN(numNeedle)) return false;
@@ -128,16 +144,14 @@ export const TableWidget = ({ title, config, onRemove, onEdit, widgetConfig, dra
     return [...filteredData].sort((a, b) => {
       const aVal = a[sortField];
       const bVal = b[sortField];
-      
+
       if (aVal === undefined || bVal === undefined) return 0;
-      
+
       if (typeof aVal === 'string' && typeof bVal === 'string') {
-        return sortDirection === 'asc' 
-          ? aVal.localeCompare(bVal)
-          : bVal.localeCompare(aVal);
+        return sortDirection === 'asc' ? aVal.localeCompare(bVal) : bVal.localeCompare(aVal);
       }
-      
-      return sortDirection === 'asc' 
+
+      return sortDirection === 'asc'
         ? (aVal as number) - (bVal as number)
         : (bVal as number) - (aVal as number);
     });
@@ -162,10 +176,11 @@ export const TableWidget = ({ title, config, onRemove, onEdit, widgetConfig, dra
   };
 
   const debouncedSearch = useMemo(
-    () => debounce((value: string) => {
-      setSearchTerm(value);
-      setCurrentPage(1);
-    }, 300),
+    () =>
+      debounce((value: string) => {
+        setSearchTerm(value);
+        setCurrentPage(1);
+      }, 300),
     []
   );
 
@@ -178,7 +193,9 @@ export const TableWidget = ({ title, config, onRemove, onEdit, widgetConfig, dra
         <div className="min-w-0">
           <CardTitle>{title}</CardTitle>
           {widgetConfig?.description && (
-            <p className="mt-0.5 text-sm text-gray-500 dark:text-gray-400">{widgetConfig.description}</p>
+            <p className="mt-0.5 text-sm text-gray-500 dark:text-gray-400">
+              {widgetConfig.description}
+            </p>
           )}
           <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-500 dark:text-gray-400">
             <span>Last updated: {lastUpdatedText}</span>
@@ -195,8 +212,18 @@ export const TableWidget = ({ title, config, onRemove, onEdit, widgetConfig, dra
               title="Configure widget"
             >
               <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"
+                />
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
+                />
               </svg>
             </button>
           )}
@@ -206,7 +233,12 @@ export const TableWidget = ({ title, config, onRemove, onEdit, widgetConfig, dra
             aria-label="Remove widget"
           >
             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M6 18L18 6M6 6l12 12"
+              />
             </svg>
           </button>
         </div>
@@ -242,18 +274,24 @@ export const TableWidget = ({ title, config, onRemove, onEdit, widgetConfig, dra
               options={config.fields.map((field) => ({
                 value: field,
                 label:
-                  field === 'symbol' ? 'RIC' :
-                  field === 'name' ? 'Name' :
-                  field === 'price' ? 'Price' :
-                  field === 'change' ? 'Change' :
-                  field === 'changePercent' ? 'Change %' :
-                  field === 'volume' ? 'Volume' :
-                  field,
+                  field === 'symbol'
+                    ? 'RIC'
+                    : field === 'name'
+                      ? 'Name'
+                      : field === 'price'
+                        ? 'Price'
+                        : field === 'change'
+                          ? 'Change'
+                          : field === 'changePercent'
+                            ? 'Change %'
+                            : field === 'volume'
+                              ? 'Volume'
+                              : field,
               }))}
             />
             <Select
               value={filterOperator}
-              onChange={e => setFilterOperator(e.target.value as 'eq' | 'lt' | 'gt')}
+              onChange={(e) => setFilterOperator(e.target.value as 'eq' | 'lt' | 'gt')}
               options={[
                 { value: 'eq', label: '=' },
                 { value: 'lt', label: '<' },
@@ -296,9 +334,7 @@ export const TableWidget = ({ title, config, onRemove, onEdit, widgetConfig, dra
                   >
                     <div className="flex items-center space-x-1">
                       <span>RIC</span>
-                      {sortField === 'symbol' && (
-                        <span>{sortDirection === 'asc' ? '↑' : '↓'}</span>
-                      )}
+                      {sortField === 'symbol' && <span>{sortDirection === 'asc' ? '↑' : '↓'}</span>}
                     </div>
                   </th>
                 )}
@@ -316,9 +352,7 @@ export const TableWidget = ({ title, config, onRemove, onEdit, widgetConfig, dra
                   >
                     <div className="flex items-center justify-end space-x-1">
                       <span>Price</span>
-                      {sortField === 'price' && (
-                        <span>{sortDirection === 'asc' ? '↑' : '↓'}</span>
-                      )}
+                      {sortField === 'price' && <span>{sortDirection === 'asc' ? '↑' : '↓'}</span>}
                     </div>
                   </th>
                 )}
@@ -331,9 +365,7 @@ export const TableWidget = ({ title, config, onRemove, onEdit, widgetConfig, dra
                   >
                     <div className="flex items-center justify-end space-x-1">
                       <span>Change</span>
-                      {sortField === 'change' && (
-                        <span>{sortDirection === 'asc' ? '↑' : '↓'}</span>
-                      )}
+                      {sortField === 'change' && <span>{sortDirection === 'asc' ? '↑' : '↓'}</span>}
                     </div>
                   </th>
                 )}
@@ -361,9 +393,7 @@ export const TableWidget = ({ title, config, onRemove, onEdit, widgetConfig, dra
                   >
                     <div className="flex items-center justify-end space-x-1">
                       <span>Volume</span>
-                      {sortField === 'volume' && (
-                        <span>{sortDirection === 'asc' ? '↑' : '↓'}</span>
-                      )}
+                      {sortField === 'volume' && <span>{sortDirection === 'asc' ? '↑' : '↓'}</span>}
                     </div>
                   </th>
                 )}
@@ -381,9 +411,7 @@ export const TableWidget = ({ title, config, onRemove, onEdit, widgetConfig, dra
                     </td>
                   )}
                   {config.fields.includes('name') && (
-                    <td className="py-3 px-4 text-gray-600 dark:text-gray-400">
-                      {stock.name}
-                    </td>
+                    <td className="py-3 px-4 text-gray-600 dark:text-gray-400">{stock.name}</td>
                   )}
                   {config.fields.includes('price') && (
                     <td className="py-3 px-4 text-right font-medium text-gray-900 dark:text-white">
@@ -391,16 +419,24 @@ export const TableWidget = ({ title, config, onRemove, onEdit, widgetConfig, dra
                     </td>
                   )}
                   {config.fields.includes('change') && (
-                    <td className={`py-3 px-4 text-right font-medium ${
-                      stock.change >= 0 ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'
-                    }`}>
+                    <td
+                      className={`py-3 px-4 text-right font-medium ${
+                        stock.change >= 0
+                          ? 'text-green-600 dark:text-green-400'
+                          : 'text-red-600 dark:text-red-400'
+                      }`}
+                    >
                       {formatCurrency(stock.change, currency)}
                     </td>
                   )}
                   {config.fields.includes('changePercent') && (
-                    <td className={`py-3 px-4 text-right font-medium ${
-                      stock.changePercent >= 0 ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'
-                    }`}>
+                    <td
+                      className={`py-3 px-4 text-right font-medium ${
+                        stock.changePercent >= 0
+                          ? 'text-green-600 dark:text-green-400'
+                          : 'text-red-600 dark:text-red-400'
+                      }`}
+                    >
                       {formatPercentage(stock.changePercent)}
                     </td>
                   )}
@@ -418,13 +454,13 @@ export const TableWidget = ({ title, config, onRemove, onEdit, widgetConfig, dra
         {isPaginationEnabled && totalPages > 1 && (
           <div className="flex items-center justify-between mt-4 pt-4 border-t border-gray-200 dark:border-gray-700">
             <div className="text-sm text-gray-600 dark:text-gray-400">
-              Showing {((currentPage - 1) * config.itemsPerPage) + 1} to{' '}
+              Showing {(currentPage - 1) * config.itemsPerPage + 1} to{' '}
               {Math.min(currentPage * config.itemsPerPage, sortedData.length)} of{' '}
               {sortedData.length} results
             </div>
             <div className="flex items-center space-x-2">
               <button
-                onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
+                onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
                 disabled={currentPage === 1}
                 className="px-3 py-1 rounded bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-300 dark:hover:bg-gray-600 transition-colors"
               >
@@ -434,7 +470,7 @@ export const TableWidget = ({ title, config, onRemove, onEdit, widgetConfig, dra
                 Page {currentPage} of {totalPages}
               </span>
               <button
-                onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
+                onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
                 disabled={currentPage === totalPages}
                 className="px-3 py-1 rounded bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-300 dark:hover:bg-gray-600 transition-colors"
               >

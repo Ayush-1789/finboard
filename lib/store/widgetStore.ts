@@ -6,7 +6,7 @@ import { generateId } from '@/lib/utils/helpers';
 interface WidgetStore {
   widgets: WidgetConfig[];
   selectedWidget: string | null;
-  
+
   addWidget: (widget: Omit<WidgetConfig, 'id' | 'position'>) => void;
   applyTemplate: (widgets: Omit<WidgetConfig, 'id' | 'position'>[]) => void;
   removeWidget: (id: string) => void;
@@ -31,7 +31,7 @@ export const useWidgetStore = create<WidgetStore>((set, get) => ({
       id: generateId(),
       position: widgets.length,
     };
-    
+
     set({ widgets: [...widgets, newWidget] });
     get().saveWidgets();
   },
@@ -53,8 +53,8 @@ export const useWidgetStore = create<WidgetStore>((set, get) => ({
       ...w,
       position: index,
     }));
-    
-    set({ 
+
+    set({
       widgets: reorderedWidgets,
       selectedWidget: get().selectedWidget === id ? null : get().selectedWidget,
     });
@@ -62,10 +62,8 @@ export const useWidgetStore = create<WidgetStore>((set, get) => ({
   },
 
   updateWidget: (id, updates) => {
-    const widgets = get().widgets.map((w) =>
-      w.id === id ? { ...w, ...updates } : w
-    );
-    
+    const widgets = get().widgets.map((w) => (w.id === id ? { ...w, ...updates } : w));
+
     set({ widgets });
     get().saveWidgets();
   },
@@ -75,7 +73,7 @@ export const useWidgetStore = create<WidgetStore>((set, get) => ({
       ...w,
       position: index,
     }));
-    
+
     set({ widgets: reorderedWidgets });
     get().saveWidgets();
   },

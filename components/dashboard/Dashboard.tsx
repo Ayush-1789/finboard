@@ -26,20 +26,29 @@ import { AddWidgetModal } from './AddWidgetModal';
 import { ConfigModal } from '../widgets/ConfigModal';
 import { WidgetSkeleton } from '../ui/Loading';
 
-const TableWidget = dynamic(() => import('../widgets/TableWidget').then(mod => ({ default: mod.TableWidget })), {
-  loading: () => <WidgetSkeleton />,
-  ssr: false,
-});
+const TableWidget = dynamic(
+  () => import('../widgets/TableWidget').then((mod) => ({ default: mod.TableWidget })),
+  {
+    loading: () => <WidgetSkeleton />,
+    ssr: false,
+  }
+);
 
-const FinanceCardWidget = dynamic(() => import('../widgets/FinanceCardWidget').then(mod => ({ default: mod.FinanceCardWidget })), {
-  loading: () => <WidgetSkeleton />,
-  ssr: false,
-});
+const FinanceCardWidget = dynamic(
+  () => import('../widgets/FinanceCardWidget').then((mod) => ({ default: mod.FinanceCardWidget })),
+  {
+    loading: () => <WidgetSkeleton />,
+    ssr: false,
+  }
+);
 
-const ChartWidget = dynamic(() => import('../widgets/ChartWidget').then(mod => ({ default: mod.ChartWidget })), {
-  loading: () => <WidgetSkeleton />,
-  ssr: false,
-});
+const ChartWidget = dynamic(
+  () => import('../widgets/ChartWidget').then((mod) => ({ default: mod.ChartWidget })),
+  {
+    loading: () => <WidgetSkeleton />,
+    ssr: false,
+  }
+);
 
 interface SortableWidgetProps {
   widget: WidgetConfig;
@@ -50,7 +59,7 @@ const SortableWidget = ({ widget, onEdit }: SortableWidgetProps) => {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: widget.id,
   });
-  
+
   const removeWidget = useWidgetStore((state) => state.removeWidget);
 
   const style = {
@@ -68,7 +77,11 @@ const SortableWidget = ({ widget, onEdit }: SortableWidgetProps) => {
         tabIndex={-1}
         style={{ marginRight: 4 }}
       >
-        <svg className="w-5 h-5 text-gray-600 dark:text-gray-400" fill="currentColor" viewBox="0 0 20 20">
+        <svg
+          className="w-5 h-5 text-gray-600 dark:text-gray-400"
+          fill="currentColor"
+          viewBox="0 0 20 20"
+        >
           <path d="M7 2a2 2 0 1 0 .001 4.001A2 2 0 0 0 7 2zm0 6a2 2 0 1 0 .001 4.001A2 2 0 0 0 7 8zm0 6a2 2 0 1 0 .001 4.001A2 2 0 0 0 7 14zm6-8a2 2 0 1 0-.001-4.001A2 2 0 0 0 13 6zm0 2a2 2 0 1 0 .001 4.001A2 2 0 0 0 13 8zm0 6a2 2 0 1 0 .001 4.001A2 2 0 0 0 13 14z" />
         </svg>
       </button>
@@ -123,7 +136,16 @@ const SortableWidget = ({ widget, onEdit }: SortableWidgetProps) => {
 };
 
 export const Dashboard = () => {
-  const { widgets, reorderWidgets, loadWidgets, exportConfig, importConfig, clearWidgets, updateWidget, applyTemplate } = useWidgetStore();
+  const {
+    widgets,
+    reorderWidgets,
+    loadWidgets,
+    exportConfig,
+    importConfig,
+    clearWidgets,
+    updateWidget,
+    applyTemplate,
+  } = useWidgetStore();
   const safeWidgets = Array.isArray(widgets) ? widgets : [];
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [showImportModal, setShowImportModal] = useState(false);
@@ -339,7 +361,9 @@ export const Dashboard = () => {
     const template = dashboardTemplates.find((item) => item.id === templateId);
     if (!template) return;
     if (widgets.length > 0) {
-      const confirmReplace = window.confirm('Apply this template? It will replace your current widgets.');
+      const confirmReplace = window.confirm(
+        'Apply this template? It will replace your current widgets.'
+      );
       if (!confirmReplace) return;
     }
     applyTemplate(template.widgets as WidgetConfig[]);
@@ -351,7 +375,10 @@ export const Dashboard = () => {
       setShowImportModal(false);
       setImportText('');
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Invalid configuration file. Please check the format.';
+      const message =
+        error instanceof Error
+          ? error.message
+          : 'Invalid configuration file. Please check the format.';
       alert(message);
     }
   };
@@ -372,12 +399,14 @@ export const Dashboard = () => {
         <div className="rounded-2xl bg-white/70 dark:bg-slate-900/60 backdrop-blur-xl ring-1 ring-black/5 dark:ring-white/10 p-6 md:p-8 mb-8 shadow-xl shadow-black/5">
           <div className="flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
             <div>
-              <h2 className="text-3xl font-semibold text-slate-900 dark:text-white tracking-tight">My Dashboard</h2>
+              <h2 className="text-3xl font-semibold text-slate-900 dark:text-white tracking-tight">
+                My Dashboard
+              </h2>
               <p className="text-slate-600 dark:text-slate-300 mt-2">
                 Build a live finance workspace with tailored widgets.
               </p>
             </div>
-            
+
             <div className="flex flex-wrap items-center gap-3">
               <Button variant="secondary" size="sm" onClick={handleExport}>
                 Export
@@ -399,8 +428,12 @@ export const Dashboard = () => {
 
         <div className="mb-8">
           <div className="flex items-center justify-between mb-4">
-            <h3 className="text-lg font-semibold text-slate-900 dark:text-white">Dashboard Templates</h3>
-            <span className="text-xs text-slate-500 dark:text-slate-400">Apply a prebuilt layout in one click</span>
+            <h3 className="text-lg font-semibold text-slate-900 dark:text-white">
+              Dashboard Templates
+            </h3>
+            <span className="text-xs text-slate-500 dark:text-slate-400">
+              Apply a prebuilt layout in one click
+            </span>
           </div>
           <div className="grid gap-4 md:grid-cols-3 items-stretch">
             {dashboardTemplates.map((template) => (
@@ -415,7 +448,11 @@ export const Dashboard = () => {
                   {template.description}
                 </p>
                 <div className="mt-auto pt-4">
-                  <Button variant="secondary" size="sm" onClick={() => handleApplyTemplate(template.id)}>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => handleApplyTemplate(template.id)}
+                  >
                     Use Template
                   </Button>
                 </div>
@@ -452,15 +489,22 @@ export const Dashboard = () => {
             </div>
           </div>
         ) : (
-          <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
-            <SortableContext items={safeWidgets.map((w) => w.id)} strategy={verticalListSortingStrategy}>
+          <DndContext
+            sensors={sensors}
+            collisionDetection={closestCenter}
+            onDragEnd={handleDragEnd}
+          >
+            <SortableContext
+              items={safeWidgets.map((w) => w.id)}
+              strategy={verticalListSortingStrategy}
+            >
               <div className="space-y-6">
                 {safeWidgets
                   .sort((a, b) => a.position - b.position)
                   .map((widget) => (
-                    <SortableWidget 
-                      key={widget.id} 
-                      widget={widget} 
+                    <SortableWidget
+                      key={widget.id}
+                      widget={widget}
                       onEdit={() => handleOpenConfig(widget)}
                     />
                   ))}

@@ -31,7 +31,16 @@ interface SelectProps {
   className?: string;
 }
 
-export const Select = ({ className, options, value, defaultValue, onChange, disabled, name, id }: SelectProps) => {
+export const Select = ({
+  className,
+  options,
+  value,
+  defaultValue,
+  onChange,
+  disabled,
+  name,
+  id,
+}: SelectProps) => {
   const wrapperRef = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
   const [internalValue, setInternalValue] = useState(() => {
@@ -61,7 +70,8 @@ export const Select = ({ className, options, value, defaultValue, onChange, disa
     };
   }, [open]);
 
-  const selectedOption = options.find((option) => String(option.value) === selectedValue) ?? options[0];
+  const selectedOption =
+    options.find((option) => String(option.value) === selectedValue) ?? options[0];
 
   const handleSelect = (nextValue: string) => {
     if (disabled) return;
@@ -87,9 +97,7 @@ export const Select = ({ className, options, value, defaultValue, onChange, disa
         )}
         onClick={() => setOpen((prev) => !prev)}
       >
-        <span className="truncate">
-          {selectedOption?.label ?? 'Select'}
-        </span>
+        <span className="truncate">{selectedOption?.label ?? 'Select'}</span>
         <svg
           className={cn(
             'absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500 dark:text-slate-400 transition-transform duration-200',
@@ -111,7 +119,9 @@ export const Select = ({ className, options, value, defaultValue, onChange, disa
         className={cn(
           'absolute left-0 right-0 mt-2 z-20 max-h-64 overflow-auto rounded-xl bg-white dark:bg-slate-900 ring-1 ring-slate-200 dark:ring-white/10 shadow-lg',
           'transform transition-all duration-150 ease-out origin-top',
-          open ? 'opacity-100 scale-100 translate-y-0' : 'opacity-0 scale-95 -translate-y-1 pointer-events-none'
+          open
+            ? 'opacity-100 scale-100 translate-y-0'
+            : 'opacity-0 scale-95 -translate-y-1 pointer-events-none'
         )}
       >
         {options.map((option) => {
@@ -125,7 +135,9 @@ export const Select = ({ className, options, value, defaultValue, onChange, disa
               className={cn(
                 'w-full text-left px-3 py-2 text-sm transition-colors',
                 'hover:bg-slate-100 dark:hover:bg-slate-800',
-                isSelected ? 'bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-slate-100' : 'text-slate-700 dark:text-slate-200'
+                isSelected
+                  ? 'bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-slate-100'
+                  : 'text-slate-700 dark:text-slate-200'
               )}
               onClick={() => handleSelect(String(option.value))}
             >
