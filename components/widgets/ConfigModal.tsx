@@ -4,7 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { Modal } from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';
 import { Input, Select } from '@/components/ui/Input';
-import type { FinanceCardConfig, TableConfig, WidgetConfig, Market } from '@/types/widget';
+import type { FinanceCardConfig, TableConfig, WidgetConfig, ChartConfig, ChartInterval } from '@/types/widget';
 
 interface Field {
   key: string;
@@ -57,13 +57,17 @@ export function ConfigModal({ isOpen, onClose, widgetType, config, onSave }: Con
   const [localConfig, setLocalConfig] = useState<WidgetConfig>(config);
   const availableFields = WIDGET_FIELDS[widgetType] || [];
 
+  // Reset local config when modal opens
   useEffect(() => {
-    setLocalConfig(config);
-  }, [config, isOpen]);
+    if (isOpen) {
+      setLocalConfig(config);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen]); // Intentionally only depend on isOpen
 
   const getActiveFields = () => {
     if (widgetType === 'table' || widgetType === 'finance-card') {
-      const fields = (localConfig.config as any)?.fields as string[] | undefined;
+      const fields = (localConfig.config as TableConfig | FinanceCardConfig | undefined)?.fields as string[] | undefined;
       return fields && Array.isArray(fields) ? fields : availableFields.map((f) => f.key);
     }
     return (localConfig.visibleFields as string[]) || availableFields.map((f) => f.key);
@@ -73,7 +77,7 @@ export function ConfigModal({ isOpen, onClose, widgetType, config, onSave }: Con
     if (widgetType === 'table' || widgetType === 'finance-card') {
       setLocalConfig({
         ...localConfig,
-        config: { ...(localConfig.config as any), fields } as any,
+        config: { ...(localConfig.config as TableConfig | FinanceCardConfig), fields } as TableConfig | FinanceCardConfig,
       });
       return;
     }
@@ -97,11 +101,18 @@ export function ConfigModal({ isOpen, onClose, widgetType, config, onSave }: Con
   };
 
   const handleSave = () => {
+    // Prevent saving with no fields selected
+    const currentFields = getActiveFields();
+    if (currentFields.length === 0) {
+      alert('Please select at least one field to display.');
+      return;
+    }
     onSave(localConfig);
     onClose();
   };
 
   const visibleFields = getActiveFields();
+  const canSave = visibleFields.length > 0;
 
   return (
     <Modal isOpen={isOpen} onClose={onClose} title="Configure Widget" size="lg">
@@ -116,11 +127,11 @@ export function ConfigModal({ isOpen, onClose, widgetType, config, onSave }: Con
               Choose the time interval for data aggregation on the chart.
             </p>
             <Select
-              value={((localConfig.config as any)?.interval ?? 'daily')}
+              value={((localConfig.config as ChartConfig)?.interval ?? 'daily')}
               onChange={(e) =>
                 setLocalConfig({
                   ...localConfig,
-                  config: { ...(localConfig.config as any), interval: e.target.value },
+                  config: { ...(localConfig.config as ChartConfig), interval: e.target.value as ChartInterval } as ChartConfig,
                 })
               }
               options={[
@@ -245,11 +256,11 @@ export function ConfigModal({ isOpen, onClose, widgetType, config, onSave }: Con
                   <input
                     type="radio"
                     name="chart-change-basis"
-                    checked={((localConfig.config as any)?.changeBasis ?? 'previous') === 'previous'}
+                    checked={((localConfig.config as ChartConfig)?.changeBasis ?? 'previous') === 'previous'}
                     onChange={() =>
                       setLocalConfig({
                         ...localConfig,
-                        config: { ...(localConfig.config as any), changeBasis: 'previous' },
+                        config: { ...(localConfig.config as ChartConfig), changeBasis: 'previous' } as ChartConfig,
                       })
                     }
                     className="h-4 w-4 border-slate-300 text-blue-600 focus:ring-blue-500"
@@ -262,11 +273,11 @@ export function ConfigModal({ isOpen, onClose, widgetType, config, onSave }: Con
                   <input
                     type="radio"
                     name="chart-change-basis"
-                    checked={((localConfig.config as any)?.changeBasis ?? 'previous') === 'range'}
+                    checked={((localConfig.config as ChartConfig)?.changeBasis ?? 'previous') === 'range'}
                     onChange={() =>
                       setLocalConfig({
                         ...localConfig,
-                        config: { ...(localConfig.config as any), changeBasis: 'range' },
+                        config: { ...(localConfig.config as ChartConfig), changeBasis: 'range' } as ChartConfig,
                       })
                     }
                     className="h-4 w-4 border-slate-300 text-blue-600 focus:ring-blue-500"
@@ -290,7 +301,7 @@ export function ConfigModal({ isOpen, onClose, widgetType, config, onSave }: Con
               onChange={(e) =>
                 setLocalConfig({
                   ...localConfig,
-                  config: { ...(localConfig.config as FinanceCardConfig), layout: e.target.value as any },
+                  config: { ...(localConfig.config as FinanceCardConfig), layout: e.target.value as 'list' | 'single' | 'grid' },
                 })
               }
               options={[
@@ -365,7 +376,7 @@ export function ConfigModal({ isOpen, onClose, widgetType, config, onSave }: Con
           <Button variant="secondary" onClick={onClose} className="flex-1">
             Cancel
           </Button>
-          <Button onClick={handleSave} className="flex-1">
+          <Button onClick={handleSave} className="flex-1" disabled={!canSave}>
             Save Changes
           </Button>
         </div>
