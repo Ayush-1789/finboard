@@ -11,6 +11,13 @@ const inter = Inter({
 export const metadata: Metadata = {
   title: 'FinBoard - Financial Dashboard',
   description: 'Customizable real-time finance monitoring dashboard',
+  icons: {
+    icon: [
+      { url: '/icon.svg', type: 'image/svg+xml' },
+      { url: '/favicon.ico', sizes: '32x32' },
+    ],
+    apple: '/icon.svg',
+  },
 };
 
 export default function RootLayout({

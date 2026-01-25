@@ -375,7 +375,7 @@ export function ConfigModal({ isOpen, onClose, widgetType, config, onSave }: Con
         <div className="pt-4 border-t border-slate-200 dark:border-slate-700">
           <h3 className="font-medium text-slate-900 dark:text-white mb-2">Refresh Interval</h3>
           <p className="text-xs text-slate-600 dark:text-slate-400 mb-3">
-            Set how often this widget refreshes its data. Use 0 to turn off auto-refresh.
+            Set how often this widget refreshes its data. Minimum 10 seconds, or use 0 to turn off auto-refresh.
           </p>
           <div className="relative">
             <Input
@@ -385,7 +385,11 @@ export function ConfigModal({ isOpen, onClose, widgetType, config, onSave }: Con
               value={Math.round(((localConfig.refreshInterval ?? 60000) / 1000) * 1000) / 1000}
               onChange={(e) => {
                 const raw = Number(e.target.value);
-                const seconds = Number.isFinite(raw) ? Math.max(0, Math.min(86400, raw)) : 0;
+                let seconds = Number.isFinite(raw) ? Math.max(0, Math.min(86400, raw)) : 0;
+                // Enforce minimum of 10 seconds unless it's 0 (disabled)
+                if (seconds > 0 && seconds < 10) {
+                  seconds = 10;
+                }
                 setLocalConfig({ ...localConfig, refreshInterval: Math.round(seconds * 1000) });
               }}
               className="pr-8"
@@ -403,7 +407,12 @@ export function ConfigModal({ isOpen, onClose, widgetType, config, onSave }: Con
                 onClick={() => {
                   const current =
                     Math.round(((localConfig.refreshInterval ?? 60000) / 1000) * 1000) / 1000;
-                  const newValue = Math.min(86400, current + 1);
+                  let newValue = current + 1;
+                  // Jump from 0 to 10 when incrementing
+                  if (current === 0) {
+                    newValue = 10;
+                  }
+                  newValue = Math.min(86400, newValue);
                   setLocalConfig({ ...localConfig, refreshInterval: Math.round(newValue * 1000) });
                 }}
                 className="w-5 h-4 flex items-center justify-center rounded hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors"
@@ -427,7 +436,12 @@ export function ConfigModal({ isOpen, onClose, widgetType, config, onSave }: Con
                 onClick={() => {
                   const current =
                     Math.round(((localConfig.refreshInterval ?? 60000) / 1000) * 1000) / 1000;
-                  const newValue = Math.max(0, current - 1);
+                  let newValue = current - 1;
+                  // Jump from 10 to 0 when decrementing below minimum
+                  if (newValue > 0 && newValue < 10) {
+                    newValue = 0;
+                  }
+                  newValue = Math.max(0, newValue);
                   setLocalConfig({ ...localConfig, refreshInterval: Math.round(newValue * 1000) });
                 }}
                 className="w-5 h-4 flex items-center justify-center rounded hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors"
@@ -449,7 +463,7 @@ export function ConfigModal({ isOpen, onClose, widgetType, config, onSave }: Con
             </div>
           </div>
           <p className="mt-2 text-xs text-slate-600 dark:text-slate-400">
-            Seconds (0..86400). Example: 60 = 1 minute.
+            Seconds (0 or 10..86400). Example: 60 = 1 minute.
           </p>
         </div>
 
