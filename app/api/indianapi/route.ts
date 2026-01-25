@@ -1,10 +1,12 @@
 import { NextResponse } from 'next/server';
+import { apiKeyRotator } from '@/lib/utils/apiKeyRotator';
 
 const BASE_URL = 'https://stock.indianapi.in';
-const API_KEY = process.env.INDIANAPI_STOCK_API_KEY;
 
 export async function GET(request: Request) {
-  if (!API_KEY) {
+  const apiKey = apiKeyRotator.getKey('INDIANAPI_STOCK_API_KEY');
+
+  if (!apiKey) {
     return NextResponse.json(
       { error: 'Missing INDIANAPI_STOCK_API_KEY server env var' },
       { status: 500 }
@@ -35,7 +37,7 @@ export async function GET(request: Request) {
   try {
     const upstream = await fetch(upstreamUrl, {
       headers: {
-        'x-api-key': API_KEY,
+        'x-api-key': apiKey,
         Accept: 'application/json',
       },
       // Avoid caching surprises in dev.
@@ -53,13 +55,53 @@ export async function GET(request: Request) {
       json = { raw: text };
     }
 
-    // If upstream returns 429, include a clear error message
+    // If upstream returns 429, rotate key and retry
     if (upstream.status === 429) {
+      console.log('[Indian API Proxy] Rate limit hit, rotating key...');
+      const nextKey = apiKeyRotator.rotateKey('INDIANAPI_STOCK_API_KEY', 'rate limit');
+
+      if (nextKey && apiKeyRotator.getAvailableKeyCount('INDIANAPI_STOCK_API_KEY') > 0) {
+        console.log('[Indian API Proxy] Retrying with next key...');
+
+        // Retry with new key
+        const retryController = new AbortController();
+        const retryTimeoutId = setTimeout(() => retryController.abort(), 10000);
+
+        try {
+          const retryUpstream = await fetch(upstreamUrl, {
+            headers: {
+              'x-api-key': nextKey,
+              Accept: 'application/json',
+            },
+            cache: 'no-store',
+            signal: retryController.signal,
+          });
+
+          clearTimeout(retryTimeoutId);
+
+          const retryText = await retryUpstream.text();
+          let retryJson: unknown;
+          try {
+            retryJson = JSON.parse(retryText);
+          } catch {
+            retryJson = { raw: retryText };
+          }
+
+          return NextResponse.json(retryJson, { status: retryUpstream.status });
+        } catch {
+          clearTimeout(retryTimeoutId);
+          // Fall through to original error handling
+        }
+      }
+
       const responseData = typeof json === 'object' && json !== null ? json : {};
       return NextResponse.json(
         {
           error: 'API rate limit exceeded',
-          message: 'Indian API rate limit reached. Please try again later or switch to Mock data.',
+          message:
+            'All Indian API keys rate limited. Please try again later or switch to Mock data.',
+          availableKeys: apiKeyRotator.getAvailableKeyCount('INDIANAPI_STOCK_API_KEY'),
+          totalKeys: apiKeyRotator.getKeyCount('INDIANAPI_STOCK_API_KEY'),
           ...responseData,
         },
         { status: 429 }
