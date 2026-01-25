@@ -25,6 +25,7 @@ import { Button } from '../ui/Button';
 import { AddWidgetModal } from './AddWidgetModal';
 import { ConfigModal } from '../widgets/ConfigModal';
 import { WidgetSkeleton } from '../ui/Loading';
+import { toast } from '@/lib/utils/toast';
 
 const TableWidget = dynamic(
   () => import('../widgets/TableWidget').then((mod) => ({ default: mod.TableWidget })),
@@ -223,6 +224,7 @@ export const Dashboard = () => {
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
+    toast.success('Configuration exported', 'Your dashboard configuration has been downloaded');
   };
 
   const dashboardTemplates = [
@@ -367,6 +369,7 @@ export const Dashboard = () => {
       if (!confirmReplace) return;
     }
     applyTemplate(template.widgets as WidgetConfig[]);
+    toast.success('Template applied', `${template.name} has been loaded successfully`);
   };
 
   const handleImport = () => {
@@ -374,12 +377,13 @@ export const Dashboard = () => {
       importConfig(importText);
       setShowImportModal(false);
       setImportText('');
+      toast.success('Configuration imported', 'Your dashboard has been restored successfully');
     } catch (error) {
       const message =
         error instanceof Error
           ? error.message
           : 'Invalid configuration file. Please check the format.';
-      alert(message);
+      toast.error('Import failed', message);
     }
   };
 
@@ -388,8 +392,9 @@ export const Dashboard = () => {
       const response = await fetch('/sample-config.json');
       const sampleConfig = await response.json();
       setImportText(JSON.stringify(sampleConfig, null, 2));
+      toast.info('Sample loaded', 'You can now review and import the sample configuration');
     } catch {
-      alert('Failed to load sample configuration');
+      toast.error('Failed to load sample', 'Could not fetch the sample configuration file');
     }
   };
 
