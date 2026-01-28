@@ -15,6 +15,13 @@ class AlphaVantageService {
     this.client = new ApiClient(BASE_URL, API_KEY, 10000, true); // true = API key in params
   }
 
+  private getClient(apiKey?: string) {
+    if (apiKey && apiKey.trim().length > 0) {
+      return new ApiClient(BASE_URL, apiKey.trim(), 10000, true);
+    }
+    return this.client;
+  }
+
   private async queueRequest<T>(requestFn: () => Promise<T>): Promise<T> {
     return new Promise((resolve, reject) => {
       this.requestQueue.push(async () => {
@@ -96,9 +103,10 @@ class AlphaVantageService {
     }
   }
 
-  async getQuote(symbol: string): Promise<StockData> {
+  async getQuote(symbol: string, apiKey?: string): Promise<StockData> {
     return this.queueRequest(async () => {
-      const data = await this.client.get<Record<string, unknown>>('', {
+      const client = this.getClient(apiKey);
+      const data = await client.get<Record<string, unknown>>('', {
         function: 'GLOBAL_QUOTE',
         symbol,
       });
@@ -126,12 +134,13 @@ class AlphaVantageService {
     });
   }
 
-  async getTopGainersLosers(): Promise<{
+  async getTopGainersLosers(apiKey?: string): Promise<{
     gainers: StockData[];
     losers: StockData[];
   }> {
     return this.queueRequest(async () => {
-      const data = await this.client.get<Record<string, unknown>>('', {
+      const client = this.getClient(apiKey);
+      const data = await client.get<Record<string, unknown>>('', {
         function: 'TOP_GAINERS_LOSERS',
       });
 
@@ -159,10 +168,12 @@ class AlphaVantageService {
 
   async getIntradayData(
     symbol: string,
-    interval: '1min' | '5min' | '15min' | '30min' | '60min' = '5min'
+    interval: '1min' | '5min' | '15min' | '30min' | '60min' = '5min',
+    apiKey?: string
   ): Promise<ChartDataPoint[]> {
     return this.queueRequest(async () => {
-      const data = await this.client.get<Record<string, unknown>>('', {
+      const client = this.getClient(apiKey);
+      const data = await client.get<Record<string, unknown>>('', {
         function: 'TIME_SERIES_INTRADAY',
         symbol,
         interval,
@@ -191,9 +202,10 @@ class AlphaVantageService {
     });
   }
 
-  async getDailyData(symbol: string): Promise<ChartDataPoint[]> {
+  async getDailyData(symbol: string, apiKey?: string): Promise<ChartDataPoint[]> {
     return this.queueRequest(async () => {
-      const data = await this.client.get<Record<string, unknown>>('', {
+      const client = this.getClient(apiKey);
+      const data = await client.get<Record<string, unknown>>('', {
         function: 'TIME_SERIES_DAILY',
         symbol,
         outputsize: 'compact',
@@ -221,9 +233,10 @@ class AlphaVantageService {
     });
   }
 
-  async searchSymbols(query: string): Promise<Array<{ symbol: string; name: string }>> {
+  async searchSymbols(query: string, apiKey?: string): Promise<Array<{ symbol: string; name: string }>> {
     return this.queueRequest(async () => {
-      const data = await this.client.get<Record<string, unknown>>(
+      const client = this.getClient(apiKey);
+      const data = await client.get<Record<string, unknown>>(
         '',
         {
           function: 'SYMBOL_SEARCH',
@@ -241,6 +254,33 @@ class AlphaVantageService {
         name: match['2. name'],
       }));
     });
+  }
+
+  async testApiKey(apiKey: string): Promise<{ ok: boolean; message: string }> {
+    const trimmed = apiKey.trim();
+    if (!trimmed) {
+      return { ok: false, message: 'API key is required.' };
+    }
+
+    const client = this.getClient(trimmed);
+    try {
+      const data = await client.get<Record<string, unknown>>('', {
+        function: 'GLOBAL_QUOTE',
+        symbol: 'IBM',
+      }, false);
+
+      this.assertApiResponse(data);
+
+      const quote = (data['Global Quote'] as Record<string, string>) || {};
+      if (!quote || Object.keys(quote).length === 0) {
+        return { ok: false, message: 'No data returned for the test symbol.' };
+      }
+
+      return { ok: true, message: 'API key is valid.' };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'API key validation failed.';
+      return { ok: false, message };
+    }
   }
 }
 

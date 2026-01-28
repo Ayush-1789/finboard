@@ -85,17 +85,27 @@ class IndianApiService {
     this.client = new ApiClient(BASE_URL);
   }
 
-  async getStockByName(name: string) {
-    return this.client.get<Record<string, unknown>>('', { path: '/stock', name }, false);
+  private getClient(apiKey?: string) {
+    if (apiKey && apiKey.trim().length > 0) {
+      return new ApiClient(BASE_URL, apiKey.trim());
+    }
+    return this.client;
   }
 
-  async getTrending() {
-    return this.client.get<Record<string, unknown>>('', { path: '/trending' }, false);
+  async getStockByName(name: string, apiKey?: string) {
+    const client = this.getClient(apiKey);
+    return client.get<Record<string, unknown>>('', { path: '/stock', name }, false);
   }
 
-  private async searchIndustry(query: string) {
+  async getTrending(apiKey?: string) {
+    const client = this.getClient(apiKey);
+    return client.get<Record<string, unknown>>('', { path: '/trending' }, false);
+  }
+
+  private async searchIndustry(query: string, apiKey?: string) {
     // Try with `query` param first, then `search` if needed.
-    const first = await this.client.get<Record<string, unknown>>(
+    const client = this.getClient(apiKey);
+    const first = await client.get<Record<string, unknown>>(
       '',
       { path: '/industry_search', query },
       false
@@ -111,7 +121,7 @@ class IndianApiService {
     const firstItems = extract(first);
     if (firstItems.length > 0) return firstItems;
 
-    const second = await this.client.get<Record<string, unknown>>(
+    const second = await client.get<Record<string, unknown>>(
       '',
       { path: '/industry_search', search: query },
       false
@@ -121,17 +131,23 @@ class IndianApiService {
 
   async getHistoricalPrice(
     stock_name: string,
-    period: '1m' | '6m' | '1yr' | '3yr' | '5yr' | '10yr' | 'max' = '1yr'
+    period: '1m' | '6m' | '1yr' | '3yr' | '5yr' | '10yr' | 'max' = '1yr',
+    apiKey?: string
   ) {
-    return this.client.get<Record<string, unknown>>(
+    const client = this.getClient(apiKey);
+    return client.get<Record<string, unknown>>(
       '',
       { path: '/historical_data', stock_name, period, filter: 'price' },
       false
     );
   }
 
-  async getQuote(stockName: string, exchange: 'NSE' | 'BSE' = 'NSE'): Promise<StockData> {
-    const data = await this.getStockByName(stockName);
+  async getQuote(
+    stockName: string,
+    exchange: 'NSE' | 'BSE' = 'NSE',
+    apiKey?: string
+  ): Promise<StockData> {
+    const data = await this.getStockByName(stockName, apiKey);
 
     const currentPrice = (data?.currentPrice as Record<string, unknown>) || {};
     const bse = currentPrice.BSE;
@@ -156,8 +172,10 @@ class IndianApiService {
     };
   }
 
-  async getTopGainersLosers(): Promise<{ gainers: StockData[]; losers: StockData[] }> {
-    const data = await this.getTrending();
+  async getTopGainersLosers(
+    apiKey?: string
+  ): Promise<{ gainers: StockData[]; losers: StockData[] }> {
+    const data = await this.getTrending(apiKey);
     const trendingStocks = (data?.trending_stocks as Record<string, unknown[]>) || {};
     const gainersRaw = trendingStocks.top_gainers || [];
     const losersRaw = trendingStocks.top_losers || [];
@@ -171,7 +189,7 @@ class IndianApiService {
       let resolved = fallback;
 
       try {
-        const details = await this.getStockByName(companyName);
+          const details = await this.getStockByName(companyName, apiKey);
         const fromStock = pickBestSymbol(details as Record<string, unknown>);
         if (fromStock) resolved = fromStock;
       } catch {
@@ -180,7 +198,7 @@ class IndianApiService {
 
       if (shouldResolveSymbol(resolved)) {
         try {
-          const results = await this.searchIndustry(companyName);
+          const results = await this.searchIndustry(companyName, apiKey);
           const normalizedName = companyName.trim().toLowerCase();
           const best =
             results.find((r) => {
@@ -253,8 +271,12 @@ class IndianApiService {
     };
   }
 
-  async getChartData(stockName: string, points: number = 50): Promise<ChartDataPoint[]> {
-    const data = await this.getHistoricalPrice(stockName, '1yr');
+  async getChartData(
+    stockName: string,
+    points: number = 50,
+    apiKey?: string
+  ): Promise<ChartDataPoint[]> {
+    const data = await this.getHistoricalPrice(stockName, '1yr', apiKey);
     const datasets = (data?.datasets as Record<string, unknown>[]) || [];
 
     // Prefer "Price" dataset
@@ -287,6 +309,21 @@ class IndianApiService {
       .filter(Boolean) as ChartDataPoint[];
 
     return parsed.slice(-points);
+  }
+
+  async testApiKey(apiKey: string): Promise<{ ok: boolean; message: string }> {
+    const trimmed = apiKey.trim();
+    if (!trimmed) {
+      return { ok: false, message: 'API key is required.' };
+    }
+
+    try {
+      await this.getTrending(trimmed);
+      return { ok: true, message: 'API key is valid.' };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'API key validation failed.';
+      return { ok: false, message };
+    }
   }
 }
 

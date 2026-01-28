@@ -125,6 +125,7 @@ export const ChartWidget = ({
   const source = useDataSourceStore((state) => state.source);
   const market = widgetConfig?.market === 'in' ? 'in' : 'us';
   const currency = market === 'in' ? 'INR' : 'USD';
+  const apiKeyForMarket = market === 'in' ? widgetConfig?.indianApiKey : widgetConfig?.apiKey;
   const selectedFields = (() => {
     const allowed = new Set(['open', 'high', 'low', 'close', 'volume']);
     const raw = Array.isArray(widgetConfig?.visibleFields) ? widgetConfig.visibleFields : [];
@@ -238,7 +239,8 @@ export const ChartWidget = ({
         fetchPoints,
         source,
         market,
-        config.interval
+        config.interval,
+        apiKeyForMarket
       );
 
       // Ensure volume exists for all data points
@@ -269,7 +271,7 @@ export const ChartWidget = ({
     } finally {
       setLoading(false);
     }
-  }, [config.symbol, config.interval, source, market]);
+  }, [config.symbol, config.interval, source, market, apiKeyForMarket]);
 
   useEffect(() => {
     loadData();

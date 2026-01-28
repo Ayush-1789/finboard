@@ -37,6 +37,7 @@ export const TableWidget = ({
   const source = useDataSourceStore((state) => state.source);
   const market = widgetConfig?.market === 'in' ? 'in' : 'us';
   const currency = market === 'in' ? 'INR' : 'USD';
+  const apiKeyForMarket = market === 'in' ? widgetConfig?.indianApiKey : widgetConfig?.apiKey;
   const isSortable = widgetConfig?.sortable !== false;
   const isSearchEnabled = widgetConfig?.searchEnabled ?? config.searchEnabled;
   const isPaginationEnabled = widgetConfig?.pagination !== false;
@@ -138,7 +139,7 @@ export const TableWidget = ({
       setError(null);
       setRateLimited(false);
 
-      const stocks = await dataService.getStockList(50, source, market);
+      const stocks = await dataService.getStockList(50, source, market, apiKeyForMarket);
       setData(stocks);
       setLastUpdated(Date.now());
       isFirstLoad.current = false;
@@ -153,7 +154,7 @@ export const TableWidget = ({
     } finally {
       setLoading(false);
     }
-  }, [source, market]);
+  }, [source, market, apiKeyForMarket]);
 
   useEffect(() => {
     loadData();

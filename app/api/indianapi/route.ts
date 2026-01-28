@@ -4,7 +4,8 @@ import { apiKeyRotator } from '@/lib/utils/apiKeyRotator';
 const BASE_URL = 'https://stock.indianapi.in';
 
 export async function GET(request: Request) {
-  const apiKey = apiKeyRotator.getKey('INDIANAPI_STOCK_API_KEY');
+  const userApiKey = request.headers.get('x-api-key') || undefined;
+  const apiKey = userApiKey || apiKeyRotator.getKey('INDIANAPI_STOCK_API_KEY');
 
   if (!apiKey) {
     return NextResponse.json(
@@ -57,6 +58,17 @@ export async function GET(request: Request) {
 
     // If upstream returns 429, rotate key and retry
     if (upstream.status === 429) {
+      if (userApiKey) {
+        const responseData = typeof json === 'object' && json !== null ? json : {};
+        return NextResponse.json(
+          {
+            error: 'API rate limit exceeded for provided API key',
+            message: 'Your Indian API key hit a rate limit. Please try again later.',
+            ...responseData,
+          },
+          { status: 429 }
+        );
+      }
       console.log('[Indian API Proxy] Rate limit hit, rotating key...');
       const nextKey = apiKeyRotator.rotateKey('INDIANAPI_STOCK_API_KEY', 'rate limit');
 

@@ -38,7 +38,8 @@ export const dataService = {
   async getQuote(
     symbol: string,
     source: DataSource = 'mock',
-    market: Market = 'us'
+    market: Market = 'us',
+    apiKey?: string
   ): Promise<StockData> {
     const service = getService(source);
     const sym = normalizeSymbolForMarket(symbol, market);
@@ -56,34 +57,42 @@ export const dataService = {
           exchange = suffix === 'BSE' || suffix === 'BO' ? 'BSE' : 'NSE';
         }
 
-        return indianApiService.getQuote(name, exchange);
+        return indianApiService.getQuote(name, exchange, apiKey);
       }
-      return (service as typeof alphaVantageService).getQuote(sym);
+      return (service as typeof alphaVantageService).getQuote(sym, apiKey);
     }
     return (service as typeof mockDataService).getQuote(sym, market);
   },
 
-  async getTopGainers(source: DataSource = 'mock', market: Market = 'us'): Promise<StockData[]> {
+  async getTopGainers(
+    source: DataSource = 'mock',
+    market: Market = 'us',
+    apiKey?: string
+  ): Promise<StockData[]> {
     const service = getService(source);
     if (source === 'alpha') {
       if (market === 'in') {
-        const { gainers } = await indianApiService.getTopGainersLosers();
+        const { gainers } = await indianApiService.getTopGainersLosers(apiKey);
         return gainers.slice(0, 5);
       }
-      const { gainers } = await (service as typeof alphaVantageService).getTopGainersLosers();
+      const { gainers } = await (service as typeof alphaVantageService).getTopGainersLosers(apiKey);
       return gainers;
     }
     return (service as typeof mockDataService).getTopGainers(market);
   },
 
-  async getTopLosers(source: DataSource = 'mock', market: Market = 'us'): Promise<StockData[]> {
+  async getTopLosers(
+    source: DataSource = 'mock',
+    market: Market = 'us',
+    apiKey?: string
+  ): Promise<StockData[]> {
     const service = getService(source);
     if (source === 'alpha') {
       if (market === 'in') {
-        const { losers } = await indianApiService.getTopGainersLosers();
+        const { losers } = await indianApiService.getTopGainersLosers(apiKey);
         return losers.slice(0, 5);
       }
-      const { losers } = await (service as typeof alphaVantageService).getTopGainersLosers();
+      const { losers } = await (service as typeof alphaVantageService).getTopGainersLosers(apiKey);
       return losers;
     }
     return (service as typeof mockDataService).getTopLosers(market);
@@ -92,17 +101,18 @@ export const dataService = {
   async getStockList(
     count: number = 20,
     source: DataSource = 'mock',
-    market: Market = 'us'
+    market: Market = 'us',
+    apiKey?: string
   ): Promise<StockData[]> {
     const service = getService(source);
     if (source === 'alpha') {
       if (market === 'in') {
-        const { gainers, losers } = await indianApiService.getTopGainersLosers();
+        const { gainers, losers } = await indianApiService.getTopGainersLosers(apiKey);
         return [...gainers, ...losers].slice(0, count);
       }
       const { gainers, losers } = await (
         service as typeof alphaVantageService
-      ).getTopGainersLosers();
+      ).getTopGainersLosers(apiKey);
       return [...gainers, ...losers].slice(0, count);
     }
     return (service as typeof mockDataService).getStockList(count, market);
@@ -113,7 +123,8 @@ export const dataService = {
     points: number = 50,
     source: DataSource = 'mock',
     market: Market = 'us',
-    interval: 'daily' | 'weekly' | 'monthly' = 'daily'
+    interval: 'daily' | 'weekly' | 'monthly' = 'daily',
+    apiKey?: string
   ): Promise<ChartDataPoint[]> {
     const service = getService(source);
     const sym = normalizeSymbolForMarket(symbol, market);
@@ -130,21 +141,29 @@ export const dataService = {
 
         if (market === 'in') {
           const name = sym.replace(/\.(BSE|NSE|BO|NS)$/i, '');
-          return indianApiService.getChartData(name, dailyPoints);
+          return indianApiService.getChartData(name, dailyPoints, apiKey);
         }
-        const daily = await (service as typeof alphaVantageService).getDailyData(sym);
+        const daily = await (service as typeof alphaVantageService).getDailyData(sym, apiKey);
         return daily.slice(-dailyPoints);
       }
 
       // Daily interval - fetch requested points
       if (market === 'in') {
         const name = sym.replace(/\.(BSE|NSE|BO|NS)$/i, '');
-        return indianApiService.getChartData(name, points);
+        return indianApiService.getChartData(name, points, apiKey);
       }
-      const daily = await (service as typeof alphaVantageService).getDailyData(sym);
+      const daily = await (service as typeof alphaVantageService).getDailyData(sym, apiKey);
       return daily.slice(-points);
     }
     return (service as typeof mockDataService).getChartData(sym, points, market, interval);
+  },
+
+  async testAlphaVantageKey(apiKey: string): Promise<{ ok: boolean; message: string }> {
+    return alphaVantageService.testApiKey(apiKey);
+  },
+
+  async testIndianApiKey(apiKey: string): Promise<{ ok: boolean; message: string }> {
+    return indianApiService.testApiKey(apiKey);
   },
 
   async searchSymbols(query: string, source: DataSource = 'mock', market: Market = 'us') {

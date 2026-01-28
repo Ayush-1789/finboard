@@ -35,6 +35,7 @@ export const FinanceCardWidget = ({
   const source = useDataSourceStore((state) => state.source);
   const market = widgetConfig?.market === 'in' ? 'in' : 'us';
   const currency = market === 'in' ? 'INR' : 'USD';
+  const apiKeyForMarket = market === 'in' ? widgetConfig?.indianApiKey : widgetConfig?.apiKey;
   const fields = config.fields?.length
     ? config.fields
     : ['symbol', 'price', 'change', 'changePercent'];
@@ -138,19 +139,19 @@ export const FinanceCardWidget = ({
 
       switch (config.cardType) {
         case 'gainers':
-          stocks = await dataService.getTopGainers(source, market);
+          stocks = await dataService.getTopGainers(source, market, apiKeyForMarket);
           break;
         case 'watchlist':
-          stocks = await dataService.getStockList(5, source, market);
+          stocks = await dataService.getStockList(5, source, market, apiKeyForMarket);
           break;
         case 'performance':
-          stocks = await dataService.getTopGainers(source, market);
+          stocks = await dataService.getTopGainers(source, market, apiKeyForMarket);
           break;
         case 'financial':
-          stocks = await dataService.getStockList(3, source, market);
+          stocks = await dataService.getStockList(3, source, market, apiKeyForMarket);
           break;
         default:
-          stocks = await dataService.getStockList(5, source, market);
+          stocks = await dataService.getStockList(5, source, market, apiKeyForMarket);
       }
 
       setData(stocks);
@@ -167,7 +168,7 @@ export const FinanceCardWidget = ({
     } finally {
       setLoading(false);
     }
-  }, [config.cardType, source, market]);
+  }, [config.cardType, source, market, apiKeyForMarket]);
 
   useEffect(() => {
     loadData();

@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { useWidgetStore } from '@/lib/store/widgetStore';
+import { dataService } from '@/lib/api/dataService';
 import type {
   WidgetType,
   ChartInterval,
@@ -28,6 +29,18 @@ export const AddWidgetModal = ({ isOpen, onClose }: AddWidgetModalProps) => {
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [refreshInterval, setRefreshInterval] = useState(60000);
+
+  const [alphaApiKey, setAlphaApiKey] = useState('');
+  const [alphaApiKeyStatus, setAlphaApiKeyStatus] = useState<
+    'idle' | 'testing' | 'success' | 'error'
+  >('idle');
+  const [alphaApiKeyMessage, setAlphaApiKeyMessage] = useState<string | null>(null);
+
+  const [indianApiKey, setIndianApiKey] = useState('');
+  const [indianApiKeyStatus, setIndianApiKeyStatus] = useState<
+    'idle' | 'testing' | 'success' | 'error'
+  >('idle');
+  const [indianApiKeyMessage, setIndianApiKeyMessage] = useState<string | null>(null);
 
   const [market, setMarket] = useState<Market>('in');
 
@@ -83,6 +96,8 @@ export const AddWidgetModal = ({ isOpen, onClose }: AddWidgetModalProps) => {
       type: widgetType,
       title,
       description: description.trim() || undefined,
+      apiKey: alphaApiKey.trim() || undefined,
+      indianApiKey: indianApiKey.trim() || undefined,
       refreshInterval,
       config,
       market,
@@ -90,7 +105,65 @@ export const AddWidgetModal = ({ isOpen, onClose }: AddWidgetModalProps) => {
 
     setTitle('');
     setDescription('');
+    setAlphaApiKey('');
+    setAlphaApiKeyStatus('idle');
+    setAlphaApiKeyMessage(null);
+    setIndianApiKey('');
+    setIndianApiKeyStatus('idle');
+    setIndianApiKeyMessage(null);
     onClose();
+  };
+
+  const handleTestAlphaApiKey = async () => {
+    const trimmed = alphaApiKey.trim();
+    if (!trimmed) {
+      setAlphaApiKeyStatus('error');
+      setAlphaApiKeyMessage('Enter an API key to test.');
+      return;
+    }
+
+    try {
+      setAlphaApiKeyStatus('testing');
+      setAlphaApiKeyMessage('Testing API key...');
+      const result = await dataService.testAlphaVantageKey(trimmed);
+      if (result.ok) {
+        setAlphaApiKeyStatus('success');
+        setAlphaApiKeyMessage(result.message || 'API key is valid.');
+      } else {
+        setAlphaApiKeyStatus('error');
+        setAlphaApiKeyMessage(result.message || 'API key test failed.');
+      }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'API key test failed.';
+      setAlphaApiKeyStatus('error');
+      setAlphaApiKeyMessage(message);
+    }
+  };
+
+  const handleTestIndianApiKey = async () => {
+    const trimmed = indianApiKey.trim();
+    if (!trimmed) {
+      setIndianApiKeyStatus('error');
+      setIndianApiKeyMessage('Enter an API key to test.');
+      return;
+    }
+
+    try {
+      setIndianApiKeyStatus('testing');
+      setIndianApiKeyMessage('Testing API key...');
+      const result = await dataService.testIndianApiKey(trimmed);
+      if (result.ok) {
+        setIndianApiKeyStatus('success');
+        setIndianApiKeyMessage(result.message || 'API key is valid.');
+      } else {
+        setIndianApiKeyStatus('error');
+        setIndianApiKeyMessage(result.message || 'API key test failed.');
+      }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'API key test failed.';
+      setIndianApiKeyStatus('error');
+      setIndianApiKeyMessage(message);
+    }
   };
 
   return (
@@ -165,6 +238,98 @@ export const AddWidgetModal = ({ isOpen, onClose }: AddWidgetModalProps) => {
             placeholder="Brief description of this widget"
           />
         </div>
+
+        {market === 'us' && (
+          <div className="rounded-xl border border-slate-200 dark:border-slate-700 p-4 bg-slate-50/80 dark:bg-slate-900/40 space-y-3">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                Alpha Vantage API Key <span className="text-gray-400 font-normal">(optional)</span>
+              </label>
+              <Input
+                type="text"
+                value={alphaApiKey}
+                onChange={(e) => {
+                  setAlphaApiKey(e.target.value);
+                  setAlphaApiKeyStatus('idle');
+                  setAlphaApiKeyMessage(null);
+                }}
+                placeholder="Enter your Alpha Vantage API key"
+              />
+            </div>
+            <div className="flex flex-wrap items-center gap-3">
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={handleTestAlphaApiKey}
+                disabled={alphaApiKeyStatus === 'testing'}
+              >
+                {alphaApiKeyStatus === 'testing' ? 'Testing...' : 'Test API Key'}
+              </Button>
+              {alphaApiKeyMessage && (
+                <span
+                  className={`text-xs font-medium ${
+                    alphaApiKeyStatus === 'success'
+                      ? 'text-green-600 dark:text-green-400'
+                      : alphaApiKeyStatus === 'error'
+                        ? 'text-red-600 dark:text-red-400'
+                        : 'text-slate-600 dark:text-slate-400'
+                  }`}
+                >
+                  {alphaApiKeyMessage}
+                </span>
+              )}
+            </div>
+            <p className="text-xs text-slate-600 dark:text-slate-400">
+              If provided, this key will be used for Alpha Vantage requests for this widget. Otherwise, the default key is used.
+            </p>
+          </div>
+        )}
+
+        {market === 'in' && (
+          <div className="rounded-xl border border-slate-200 dark:border-slate-700 p-4 bg-slate-50/80 dark:bg-slate-900/40 space-y-3">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                Indian Stock API Key <span className="text-gray-400 font-normal">(optional)</span>
+              </label>
+              <Input
+                type="text"
+                value={indianApiKey}
+                onChange={(e) => {
+                  setIndianApiKey(e.target.value);
+                  setIndianApiKeyStatus('idle');
+                  setIndianApiKeyMessage(null);
+                }}
+                placeholder="Enter your Indian API key"
+              />
+            </div>
+            <div className="flex flex-wrap items-center gap-3">
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={handleTestIndianApiKey}
+                disabled={indianApiKeyStatus === 'testing'}
+              >
+                {indianApiKeyStatus === 'testing' ? 'Testing...' : 'Test API Key'}
+              </Button>
+              {indianApiKeyMessage && (
+                <span
+                  className={`text-xs font-medium ${
+                    indianApiKeyStatus === 'success'
+                      ? 'text-green-600 dark:text-green-400'
+                      : indianApiKeyStatus === 'error'
+                        ? 'text-red-600 dark:text-red-400'
+                        : 'text-slate-600 dark:text-slate-400'
+                  }`}
+                >
+                  {indianApiKeyMessage}
+                </span>
+              )}
+            </div>
+            <p className="text-xs text-slate-600 dark:text-slate-400">
+              If provided, this key will be used for Indian stock API requests for this widget. Otherwise, the default key is used.
+            </p>
+          </div>
+        )}
 
         {widgetType === 'chart' && (
           <>

@@ -12,6 +12,8 @@ export interface WidgetConfig {
   type: WidgetType;
   title: string;
   description?: string;
+  apiKey?: string;
+  indianApiKey?: string;
   position: number;
   market?: Market;
   apiEndpoint?: string;
